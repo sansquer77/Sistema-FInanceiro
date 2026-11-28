@@ -2,7 +2,7 @@
 tipo: spec
 area: consultor
 status: em-implementacao
-versao: 2.62
+versao: 2.65
 atualizado: 2026-11-27
 relacionados:
   - "[[instrucoes-app]]"
@@ -17,7 +17,7 @@ aliases: ["Consultor Virtual", "Assistente de Investimentos", "Especialista em F
 # Consultor Virtual de Investimentos e Planejamento Financeiro
 
 > [!info] Status
-> **em-implementacao** · versão: `2.62` · área: `consultor` · atualizado em 2026-11-27 · relacionados: [[instrucoes-app]], [[investimentos-portfolio]], [[score-saude-financeira]], [[tendencias-saude-financeira]], [[cockpit-calendario]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[cartoes]], [[../adr/0019-inferencia-local-webllm]], [[../adr/0020-pesquisa-macro-consultor]], [[../adr/0021-janela-contexto-local-consultor]], [[../adr/0022-orcamento-tokens-saida-consultor]], [[../adr/0023-configuracoes-ia-por-provedor]]
+> **em-implementacao** · versão: `2.65` · área: `consultor` · atualizado em 2026-11-27 · relacionados: [[instrucoes-app]], [[investimentos-portfolio]], [[score-saude-financeira]], [[tendencias-saude-financeira]], [[cockpit-calendario]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[cartoes]], [[../adr/0019-inferencia-local-webllm]], [[../adr/0020-pesquisa-macro-consultor]], [[../adr/0021-janela-contexto-local-consultor]], [[../adr/0022-orcamento-tokens-saida-consultor]], [[../adr/0023-configuracoes-ia-por-provedor]]
 
 > [!warning] Pivô arquitetural (v0.13, refinado em v0.14/v0.15)
 > A partir desta versão, o Consultor **não possui campo de prompt livre**. O usuário interage exclusivamente através de um **catálogo de análises pré-formatadas** (cards). Essa mudança é uma decisão de **Security by Design**: eliminar a superfície de entrada de texto livre remove pela raiz os vetores de vazamento acidental de dados sensíveis (PII) e de *prompt injection* via chat. As seções "Prevenção de vazamento de dados no prompt (DLP)" e "Blindagem de prompt injection" da v0.12 são **removidas** desta spec — ver "Segurança by Design" e "Nota de segurança residual" abaixo para o que substitui essas salvaguardas.
@@ -350,7 +350,7 @@ O Consultor passa a aceitar execução local no navegador, sem conta, chave de A
 - A prioridade de execução controla apenas qual mecanismo pode ser usado; alterar entre `local_primeiro`, `remota_primeiro`, `somente_local` e `somente_remota` não remove, substitui ou desabilita as configurações remotas já cadastradas. Cada provedor mantém seu próprio endpoint, modelo e credencial criptografada em `user_ai_provider_settings`/`secure_configs`; somente o provedor selecionado fica ativo, e ao retornar a ele a configuração anterior continua disponível.
 - O backend continua construindo o contexto minimizado e o prompt fechado de cada card. O navegador recebe exclusivamente o contexto do card solicitado para executar a inferência local; regras financeiras, validações de propriedade e a seleção de dados permanecem em `financeiro/`.
 - A saída local usa o mesmo pós-processamento, limite de tokens, quota, cooldown, histórico e disclaimer da execução remota antes de ser persistida.
-- O catálogo atual inclui `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, `Qwen3-0.6B-q4f16_1-MLC`, `gemma3-1b-it-q4f16_1-MLC`, `Llama-3.2-1B-Instruct-q4f16_1-MLC`, `Qwen3-1.7B-q4f16_1-MLC`, `Qwen2.5-3B-Instruct-q4f16_1-MLC` e `Qwen3-4B-q4f16_1-MLC`; a seleção continua limitada aos IDs presentes no runtime WebLLM vendorizado.
+- O catálogo atual inclui `Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, `Qwen3-0.6B-q4f16_1-MLC`, `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, `SmolLM2-135M-Instruct-q0f16-MLC`, `gemma3-1b-it-q4f16_1-MLC`, `Llama-3.2-1B-Instruct-q4f16_1-MLC`, `Qwen3-1.7B-q4f16_1-MLC`, `Qwen2.5-3B-Instruct-q4f16_1-MLC` e `Qwen3-4B-q4f16_1-MLC`; o Qwen 2.5 0.5B prioriza aderência com menor consumo e o SmolLM2 135M prioriza compatibilidade e economia de memória, podendo simplificar análises extensas. A seleção continua limitada aos IDs presentes no runtime WebLLM vendorizado.
 
 - Rotas novas: `POST /api/consultor/prepare-local` para entregar o contexto minimizado e prompt fechado de uma análise autenticada; `POST /api/consultor/complete-local` para validar, pós-processar e persistir a saída local.
 - Dados novos em `consultor_settings`: `execution_priority`, com valor padrão `local_primeiro`.
@@ -477,6 +477,7 @@ Todas as rotas devem ser autenticadas e validar `Host`/`Origin` conforme as regr
 - Dado um navegador que exponha WebGPU à página mas falhe ao carregar o WebLLM no Dedicated Worker, quando o modelo local for preparado, então o cliente tenta primeiro o engine diretamente na página e só usa o Worker como fallback; cada falha técnica é registrada no Console apenas com etapa, tipo e mensagem truncada, sem prompt, resposta ou dados financeiros.
 - Dado o modelo local WebLLM, quando o engine é criado no modo Worker ou na página, então solicita a janela de contexto padrão do modelo (4096 tokens), sem aumentá-la, pois 8192 tokens causou perda do dispositivo GPU por falta de memória no navegador (ver [[adr/0021-janela-contexto-local-consultor]] v0.2).
 - Dado que o engine local já tenha sido inicializado com sucesso, quando o status do modelo for consultado em Preferências, então o sistema não o classifica como carregando e mantém habilitados o seletor e as ações de atualização/remoção compatíveis com o cache.
+- Dado que a remoção ou atualização invalide uma preparação local pendente, quando a operação antiga terminar depois, então ela não limpa nem descarrega o engine da nova preparação, e o novo download permanece habilitado para concluir.
 - Dado que a geração local falha com perda do dispositivo GPU ("Device was lost", por falta de memória), quando o erro é classificado, então a categoria é `gpu_memory_or_device_lost` e a mensagem exibida informa que a GPU ficou sem memória, sem cair no texto genérico de falha de geração.
 - Dado que a geração local falha por memória da GPU ou por janela de contexto excedida e a IA remota está configurada e permitida pela política de execução, quando o Consultor executa, então usa a IA remota automaticamente e a interface exibe a falha local antes do resultado.
 - Dado que a geração local falha e a política é somente local, quando o Consultor executa, então nenhuma chamada à IA remota é feita e a falha local é exibida.
@@ -499,6 +500,7 @@ Todas as rotas devem ser autenticadas e validar `Host`/`Origin` conforme as regr
 - Dado uma falha da IA remota após a tentativa local, quando a resposta de erro chega ao navegador, então o tratamento encerra o estado de carregamento e exibe as falhas local e remota sem deixar o card preso em "Tentando a IA remota…".
 - Dado que Tendências e Consultor solicitem inferência local ao mesmo tempo, quando o engine WebLLM estiver compartilhado, então as gerações são executadas em fila e nunca simultaneamente no mesmo dispositivo WebGPU.
 - Dado que uma análise local aguardando na fila seja cancelada pelo usuário, quando chegar sua vez, então ela é descartada sem inicializar ou descarregar o engine usado pela análise anterior.
+- Dado que o usuário abra as Preferências, quando o catálogo local for carregado, então o sistema oferece também o `Qwen2.5-0.5B-Instruct-q4f16_1-MLC` e o `SmolLM2-135M-Instruct-q0f16-MLC`, cada um com resumo de uso e estimativa de memória, sem alterar o modelo já selecionado.
 
 ## Fora de escopo
 
@@ -616,6 +618,9 @@ _Nenhuma pendência em aberto._
 
 ## Changelog
 
+- `2.65` — 2026-11-27 — Torna o descarte do engine WebLLM idempotente, evitando chamar `unload()` novamente numa instância cujo `GPUDevice` já foi destruído durante a troca ou remoção do modelo.
+- `2.64` — 2026-11-27 — Isola tentativas WebLLM invalidadas durante remoção/troca de modelo, impedindo que uma Promise antiga limpe o engine novo e bloqueie o download seguinte.
+- `2.63` — 2026-11-27 — Adiciona Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com descrições de uso, estimativas de memória, suporte no cliente WebLLM e cache-buster atualizado.
 - `2.62` — 2026-11-27 — Serializa as gerações locais compartilhadas por Tendências e Consultor, evitando inferências simultâneas e descarte cruzado do engine WebGPU.
 - `2.61` — 2026-11-27 — Reconhece `BindingError`/`GPUDeviceLostInfo` após perda do dispositivo WebGPU, evita warning enganoso no descarte e orienta recarregar o Safari para recriar a GPU.
 - `2.60` — 2026-11-27 — Atualiza o ciclo de vida das Preferências para acompanhar preparos locais iniciados em segundo plano, cancelar o polling ao sair da tela, forçar nova leitura ao retornar e incluir o source map do runtime WebLLM.

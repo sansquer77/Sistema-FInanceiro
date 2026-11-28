@@ -2,7 +2,7 @@
 tipo: spec
 area: seguranca
 status: implementado
-versao: 1.9
+versao: 2.0
 atualizado: 2026-11-27
 relacionados:
   - "[[recuperacao-senha]]"
@@ -63,7 +63,7 @@ Usuários locais do Sistema Financeiro que protegem dados financeiros sensíveis
 - Sessões têm expiração absoluta de **30 dias**, sem renovação automática por atividade.
 - HTTP continua permitido quando o servidor escuta apenas localmente.
 - Exposição em LAN usando HTTP não bloqueia a inicialização, mas emite um alerta explícito no terminal.
-- Hosts locais permitidos: `sistema-financeiro.localhost` e `127.0.0.1` na porta configurada em `APP_PORT`.
+- Hosts locais permitidos: `sistema-financeiro.localhost`, `localhost` e `127.0.0.1` na porta configurada em `APP_PORT`.
 - A origem definida em `APP_URL` também é aceita.
 - Hosts adicionais podem ser definidos em `APP_ALLOWED_HOSTS` como CSV; valores sem porta também aceitam `APP_PORT`.
 - Origens adicionais podem ser definidas em `APP_ALLOWED_ORIGINS` como CSV; valores sem esquema assumem `http://` e valores sem porta assumem `APP_PORT`.
@@ -121,6 +121,7 @@ Rotas afetadas:
 
 ## Changelog
 
+- `2.0` — 2026-11-27 — O alias `localhost` passa a ser aceito como origem local junto de `sistema-financeiro.localhost` e `127.0.0.1`, permitindo o login quando o navegador acessa a homologação por `http://localhost`.
 - `1.9` — 2026-11-27 — O bootstrap do frontend aguarda o estado de autenticação antes de renderizar dados do Cockpit e bloqueia chamadas privadas enquanto não há sessão confirmada, eliminando `401` esperados no console ao abrir a página deslogado.
 - `1.8` — 2026-10-19 — Respostas JSON da API passam a exigir `Cache-Control: no-store` e `Pragma: no-cache` para impedir retenção de dados sensíveis após logout.
 - `1.7` — 2026-10-10 — Libera exclusivamente `wasm-unsafe-eval` na CSP para a compilação local do runtime WebLLM, mantendo `unsafe-eval` bloqueado.

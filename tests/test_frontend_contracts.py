@@ -243,7 +243,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
 
         self.assertIn("setAIFieldVisibility(elements.aiConfigTimeoutField, customProvider || remoteProvider);", admin)
-        self.assertIn('import { registerUserAdminView } from "./modules/user-admin-view.js?v=179";', app)
+        self.assertIn('import { registerUserAdminView } from "./modules/user-admin-view.js?v=181";', app)
         self.assertIn('"deepseek"', admin)
         self.assertIn('provider: elements.aiConfigProvider.value', admin)
         self.assertIn('/api/ai-settings${providerQuery}', admin)
@@ -255,15 +255,24 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("const CHAT_OPTIONS = { context_window_size: 4096 };", client)
         self.assertIn('export const DEFAULT_LOCAL_MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";', client)
         self.assertIn('const LOW_MEMORY_FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";', client)
+        self.assertIn('"Qwen2.5-0.5B-Instruct-q4f16_1-MLC"', client)
+        self.assertIn('"SmolLM2-135M-Instruct-q0f16-MLC"', client)
+        self.assertIn("const WEBLLM_CACHE_BUSTER = 192;", client)
         self.assertIn("Tentando um modelo local mais leve", client)
-        self.assertIn("new webllm.WebWorkerMLCEngine(engineWorker, engineConfig)", client)
+        self.assertIn("new webllm.WebWorkerMLCEngine(worker, engineConfig)", client)
         self.assertIn("new webllm.MLCEngine(engineConfig)", client)
         self.assertIn("worker_runtime_error", client)
         self.assertIn("worker_init_timeout", client)
         self.assertIn("isSafariWebGPUEnvironment", client)
         self.assertIn("pendingEngine", client)
         self.assertIn("if (engineModelId === selectedModelId) return enginePromise;", client)
-        self.assertIn("await unloadWithTimeout(failedEngine);", client)
+        self.assertIn("await unloadWithTimeout(attemptEngine);", client)
+        self.assertIn("let attemptEngine;", client)
+        self.assertIn("let attemptWorker;", client)
+        self.assertIn("const disposedEngines = new WeakSet();", client)
+        self.assertIn("disposedEngines.has(activeEngine)", client)
+        self.assertIn("if (generation !== engineGeneration) {", client)
+        self.assertIn("O erro tardio não pode limpar o engine novo.", client)
         self.assertIn("if (isSafariWebGPUEnvironment()) throw error;", client)
         self.assertIn("bindingerror", client)
         self.assertIn("gpuDeviceLost", client)
@@ -275,7 +284,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn('new URL(`./webllm-worker.js?v=${WEBLLM_CACHE_BUSTER}`, import.meta.url)', client)
         self.assertLess(
             client.index("new webllm.MLCEngine(engineConfig)"),
-            client.index("new webllm.WebWorkerMLCEngine(engineWorker, engineConfig)"),
+            client.index("new webllm.WebWorkerMLCEngine(worker, engineConfig)"),
         )
         self.assertIn('stage,\n    errorType:', client)
         self.assertIn('diagnosis.category === "string_error"', client)
@@ -319,7 +328,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         )
         for module in ("consultor-view.js", "trends-view.js", "user-admin-view.js"):
             source = (MODULE_ROOT / module).read_text(encoding="utf-8")
-            self.assertIn('webllm-client.js?v=189"', source, module)
+            self.assertIn('webllm-client.js?v=192"', source, module)
         admin = (MODULE_ROOT / "user-admin-view.js").read_text(encoding="utf-8")
         html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="aiLocalModel"', html)
@@ -787,7 +796,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn('.donut-center strong {', styles)
         self.assertIn('width: min(132px, 58%);', styles)
         self.assertIn('font-size: clamp(12px, calc(1vw + 2px), 15px);', styles)
-        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=191"', app)
+        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=193"', app)
         self.assertIn('href="/styles.css?v=196"', index)
 
     def test_launch_forms_expose_and_sync_destination_context(self) -> None:

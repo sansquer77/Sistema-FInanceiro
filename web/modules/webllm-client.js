@@ -3,10 +3,12 @@
 export const DEFAULT_LOCAL_MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 const LOW_MEMORY_FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
 const WEBLLM_VENDOR_VERSION = "0.2.89";
-const WEBLLM_CACHE_BUSTER = 189;
+const WEBLLM_CACHE_BUSTER = 192;
 const SUPPORTED_MODEL_IDS = new Set([
   DEFAULT_LOCAL_MODEL_ID,
   "Qwen3-0.6B-q4f16_1-MLC",
+  "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+  "SmolLM2-135M-Instruct-q0f16-MLC",
   "gemma3-1b-it-q4f16_1-MLC",
   "Llama-3.2-1B-Instruct-q4f16_1-MLC",
   "Qwen3-1.7B-q4f16_1-MLC",
@@ -31,6 +33,7 @@ let enginePromiseStartedAt = 0;
 let gpuDeviceLost = false;
 let localInferenceQueue = Promise.resolve();
 let localInferenceQueueDepth = 0;
+const disposedEngines = new WeakSet();
 
 function resolveModelId(value) {
   const modelId = String(value || DEFAULT_LOCAL_MODEL_ID).trim();
@@ -191,6 +194,10 @@ function normalizeError(error, stage = "initialization") {
 
 async function unloadWithTimeout(activeEngine) {
   if (!activeEngine?.unload) return;
+  const trackableEngine = (typeof activeEngine === "object" && activeEngine !== null)
+    || typeof activeEngine === "function";
+  if (trackableEngine && disposedEngines.has(activeEngine)) return;
+  if (trackableEngine) disposedEngines.add(activeEngine);
   if (gpuDeviceLost) return;
   try {
     await Promise.race([
@@ -265,6 +272,8 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
   if (engine) await disposeEngine();
   if (!enginePromise) {
     const generation = engineGeneration;
+    let attemptEngine;
+    let attemptWorker;
     engineModelId = selectedModelId;
     enginePromiseStartedAt = Date.now();
     enginePromise = library().then(async (webllm) => {
@@ -275,6 +284,7 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
       if (preferMainThread) {
         onProgress?.("Preparando o modelo local diretamente na página…");
         const pageEngine = new webllm.MLCEngine(engineConfig);
+        attemptEngine = pageEngine;
         pendingEngine = pageEngine;
         try {
           await pageEngine.reload(selectedModelId, CHAT_OPTIONS);
@@ -283,6 +293,7 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
           mainThreadError = error;
           logInitializationFailure(selectedModelId, "main-thread", error);
           await unloadWithTimeout(pageEngine);
+          if (attemptEngine === pageEngine) attemptEngine = undefined;
           if (isSafariWebGPUEnvironment()) throw error;
           onProgress?.("A página não iniciou a GPU. Tentando o Worker do WebLLM…");
         } finally {
@@ -291,21 +302,27 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
       }
       try {
         onProgress?.("Preparando o modelo local no Worker do WebLLM…");
-        engineWorker = new Worker(new URL(`./webllm-worker.js?v=${WEBLLM_CACHE_BUSTER}`, import.meta.url), { type: "module" });
-        const workerEngine = new webllm.WebWorkerMLCEngine(engineWorker, engineConfig);
+        const worker = new Worker(new URL(`./webllm-worker.js?v=${WEBLLM_CACHE_BUSTER}`, import.meta.url), { type: "module" });
+        attemptWorker = worker;
+        engineWorker = worker;
+        const workerEngine = new webllm.WebWorkerMLCEngine(worker, engineConfig);
+        attemptEngine = workerEngine;
         pendingEngine = workerEngine;
-        await withWorkerGuard(workerEngine.reload(selectedModelId, CHAT_OPTIONS), engineWorker);
+        await withWorkerGuard(workerEngine.reload(selectedModelId, CHAT_OPTIONS), worker);
         return workerEngine;
       } catch (workerError) {
         // spec: consultor/consultor v2.52 — critério de preparo explícito do modelo local
         // Alguns navegadores podem expor WebGPU à página, mas falhar ao inicializar o Dedicated Worker.
         // A página é a primeira tentativa; o Worker permanece como fallback compatível.
         logInitializationFailure(selectedModelId, "worker", workerError);
-        engineWorker?.terminate();
-        engineWorker = undefined;
+        attemptWorker?.terminate();
+        if (engineWorker === attemptWorker) engineWorker = undefined;
+        await unloadWithTimeout(attemptEngine);
+        attemptEngine = undefined;
         if (!preferMainThread) {
           onProgress?.("O Worker não iniciou a GPU. Preparando o modelo local diretamente na página…");
           const pageEngine = new webllm.MLCEngine(engineConfig);
+          attemptEngine = pageEngine;
           pendingEngine = pageEngine;
           try {
             await pageEngine.reload(selectedModelId, CHAT_OPTIONS);
@@ -314,6 +331,7 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
             mainThreadError = fallbackMainThreadError;
             logInitializationFailure(selectedModelId, "main-thread-fallback", fallbackMainThreadError);
             await unloadWithTimeout(pageEngine);
+            if (attemptEngine === pageEngine) attemptEngine = undefined;
           } finally {
             if (pendingEngine === pageEngine) pendingEngine = undefined;
           }
@@ -324,18 +342,24 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
       }
     }).then((readyEngine) => {
       if (generation !== engineGeneration) {
-        Promise.resolve(readyEngine?.unload?.()).catch(() => {});
         throw operationError("local_operation_cancelled");
       }
       engine = readyEngine;
       gpuDeviceLost = false;
       return readyEngine;
     }).catch(async (error) => {
-      const failedEngine = pendingEngine;
-      pendingEngine = undefined;
-      await unloadWithTimeout(failedEngine);
-      engineWorker?.terminate();
-      engineWorker = undefined;
+      // spec: consultor/consultor v2.65 — ciclo de vida seguro ao remover/trocar modelo
+      // Uma remoção/troca pode invalidar esta tentativa enquanto o reload do
+      // WebLLM ainda está pendente. O erro tardio não pode limpar o engine novo.
+      if (generation !== engineGeneration) {
+        await unloadWithTimeout(attemptEngine);
+        attemptWorker?.terminate();
+        throw error;
+      }
+      if (pendingEngine === attemptEngine) pendingEngine = undefined;
+      await unloadWithTimeout(attemptEngine);
+      attemptWorker?.terminate();
+      if (engineWorker === attemptWorker) engineWorker = undefined;
       enginePromise = undefined;
       engineModelId = "";
       enginePromiseStartedAt = 0;

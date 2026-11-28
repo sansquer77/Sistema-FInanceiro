@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 4.67
-atualizado: 2026-11-26
+versao: 4.68
+atualizado: 2026-11-27
 relacionados:
   - "[[requisitos]]"
   - "[[sdd]]"
@@ -19,7 +19,7 @@ tags: [arquitetura, meta]
 # Arquitetura
 
 > [!info] Status
-> **implementado** · versão: `4.67` · área: `meta` · atualizado em 2026-11-26 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]]
+> **implementado** · versão: `4.68` · área: `meta` · atualizado em 2026-11-27 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]]
 
 ## Visão geral
 
@@ -709,6 +709,7 @@ Decisões não triviais estão documentadas como ADRs para preservar o raciocín
 
 ## Changelog
 
+- `4.68` — 2026-11-27 — Inclui `localhost` na lista de origens locais aceitas pelo backend, mantendo o login compatível quando a homologação é aberta por esse alias.
 - `4.67` — 2026-11-26 — Documenta os blocos visíveis de destino nos formulários de Lançamentos, com seletor sincronizado e logos de conta/emissor/bandeira.
 - `4.66` — 2026-11-26 — Documenta `open_debts.trend_by_currency`, que compara as parcelas abertas nas competências selecionada/anterior para o indicador discreto do card de Dívidas do Cockpit.
 - `4.65` — 2026-11-26 — Sincroniza os metadados da arquitetura com o contrato atual do app e com a documentação do schema `20012`.

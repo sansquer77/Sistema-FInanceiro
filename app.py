@@ -194,7 +194,7 @@ WEB_ROOT = ROOT / "web"
 HOST = os.environ.get("APP_HOST", "127.0.0.1")
 PORT = int(os.environ.get("APP_PORT", "8010"))
 PUBLIC_URL = os.environ.get("APP_URL", f"http://sistema-financeiro.localhost:{PORT}")
-LOCAL_ALLOWED_HOSTS = frozenset({"sistema-financeiro.localhost", "127.0.0.1"})
+LOCAL_ALLOWED_HOSTS = frozenset({"sistema-financeiro.localhost", "localhost", "127.0.0.1"})
 DEFAULT_ALLOWED_HOSTS = frozenset({
     "sistema-financeiro.net",
     "sistema-financeiro.net:8030",

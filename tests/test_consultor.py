@@ -324,6 +324,9 @@ class ConsultorSettingsTest(unittest.TestCase):
         execution = get_ai_execution_settings(user["id"])
         self.assertEqual(execution["local_model_id"], DEFAULT_LOCAL_MODEL_ID)
         self.assertGreaterEqual(len(execution["local_models"]), 5)
+        catalog_ids = {model["id"] for model in execution["local_models"]}
+        self.assertIn("Qwen2.5-0.5B-Instruct-q4f16_1-MLC", catalog_ids)
+        self.assertIn("SmolLM2-135M-Instruct-q0f16-MLC", catalog_ids)
 
         save_ai_execution_settings(user["id"], {"local_model_id": "Qwen3-4B-q4f16_1-MLC"})
         self.assertEqual(get_ai_execution_settings(user["id"])["local_model_id"], "Qwen3-4B-q4f16_1-MLC")

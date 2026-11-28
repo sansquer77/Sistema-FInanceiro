@@ -857,7 +857,9 @@ class RequestSourceProtectionTest(unittest.TestCase):
             mock.patch.object(app, "PUBLIC_URL", "http://sistema-financeiro.localhost:8020"),
         ):
             self.assertIn("sistema-financeiro.localhost:8020", app.allowed_host_values())
+            self.assertIn("localhost:8020", app.allowed_host_values())
             self.assertIn("127.0.0.1:8020", app.allowed_host_values())
+            self.assertIn("http://localhost:8020", app.allowed_origin_values())
 
     def test_public_https_url_with_port_is_allowed_as_host_and_origin(self) -> None:
         handler = object.__new__(app.AppHandler)

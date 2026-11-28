@@ -46,6 +46,20 @@ class ConsultorProviderContractTest(unittest.TestCase):
         self.assertEqual(request["headers"]["Authorization"], "Bearer test-key")
         self.assertEqual(request["body"]["model"], "deepseek-flash")
 
+    def test_perplexity_uses_openai_compatible_chat_contract(self) -> None:
+        settings = {
+            **self.settings,
+            "provider": "custom",
+            "base_url": "https://api.perplexity.ai",
+            "model": "sonar",
+        }
+
+        request = consultor_provider.build_consultor_ai_request(settings, self.messages, max_tokens=700)
+
+        self.assertEqual(request["url"], "https://api.perplexity.ai/chat/completions")
+        self.assertEqual(request["headers"]["Authorization"], "Bearer test-key")
+        self.assertEqual(request["body"]["model"], "sonar")
+
     def test_facade_injects_late_bound_transport_and_helpers(self) -> None:
         with mock.patch.object(consultor, "ai_urlopen") as opener, \
                 mock.patch.object(consultor, "ai_ssl_context", return_value="ssl-context") as ssl, \

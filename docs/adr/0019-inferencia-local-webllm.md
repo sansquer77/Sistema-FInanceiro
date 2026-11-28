@@ -2,7 +2,7 @@
 tipo: adr
 area: ia-local
 status: em-implementacao
-versao: 1.5
+versao: 1.8
 atualizado: 2026-11-27
 relacionados:
   - "[[0002-modularizacao-frontend]]"
@@ -35,7 +35,7 @@ A inicialização é single-flight: chamadas concorrentes para o mesmo modelo co
 
 Além da inicialização single-flight, toda geração local passa por uma fila única compartilhada por Tendências e Consultor. Uma análise só adquire o engine depois que a anterior conclui ou falha; cancelamentos enquanto aguardam na fila não inicializam nem descarregam o engine de outra análise. Assim, uma perda de GPU ou limpeza de engine em uma tentativa não pode ocorrer simultaneamente à geração de outro módulo.
 
-As Preferências exibem um catálogo fechado de modelos WebLLM já presentes no runtime vendorizado, com estimativa de memória e indicação de uso. A troca de seleção não apaga o cache anterior; cada modelo é identificado separadamente pelo cache privado do navegador. O botão de atualização permite remover e reconstruir o cache do modelo selecionado quando houver falha ou atualização dos pesos.
+As Preferências exibem um catálogo fechado de modelos WebLLM já presentes no runtime vendorizado, com estimativa de memória e indicação de uso. O catálogo inclui duas opções ultracompactas adicionais: `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, para preservar melhor a aderência a instruções com menor consumo, e `SmolLM2-135M-Instruct-q0f16-MLC`, para priorizar compatibilidade e economia de memória, aceitando menor capacidade em análises extensas. A troca de seleção não apaga o cache anterior; cada modelo é identificado separadamente pelo cache privado do navegador. O botão de atualização permite remover e reconstruir o cache do modelo selecionado quando houver falha ou atualização dos pesos.
 
 O runtime JavaScript e seu worker serão vendorizados com versão, hash e licença auditáveis. A implementação atual usa WebLLM `0.2.89`; a CSP libera somente `wasm-unsafe-eval` para a compilação do runtime WebAssembly, sem liberar `unsafe-eval` para JavaScript. Os pesos do modelo não entram no instalador principal: serão baixados no primeiro uso a partir de origem fixada e mantidos no cache privado do navegador. Um pacote offline opcional poderá ser avaliado separadamente.
 
@@ -65,6 +65,9 @@ O backend continua montando o contexto minimizado, validando propriedade, aplica
 
 ## Changelog
 
+- `1.8` — 2026-11-27 — Torna o descarte do engine idempotente, ignorando chamadas repetidas de `unload()` após a destruição do `GPUDevice`.
+- `1.7` — 2026-11-27 — Protege a troca/remoção de modelos contra conclusões tardias de uma inicialização invalidada, evitando que ela descarregue ou limpe o engine da nova tentativa.
+- `1.6` — 2026-11-27 — Adiciona Qwen 2.5 0.5B e SmolLM2 135M ao catálogo fechado de modelos locais, com indicação explícita do compromisso entre memória e capacidade.
 - `1.5` — 2026-11-27 — Adiciona fila única de gerações locais entre Tendências e Consultor, com cancelamento seguro antes do início para evitar concorrência no mesmo dispositivo WebGPU.
 - `1.4` — 2026-11-27 — Trata `BindingError`/`GPUDeviceLostInfo` como perda do dispositivo WebGPU, evita warning de limpeza incompatível e orienta recarga da página.
 - `1.3` — 2026-11-27 — Sincroniza o ciclo de vida da tela de Preferências com preparos em segundo plano e inclui o source map do runtime WebLLM para remover o 404 do Console.
