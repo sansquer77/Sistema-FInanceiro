@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Callable, Iterable
 
-from financeiro.balance_projections import build_currency_totals_for_user
+from financeiro.balance_projections import build_projected_negative_balances_for_user
 from financeiro.calendar import get_cockpit_calendar
 from financeiro.database import get_connection
-from financeiro.money import cents_to_money, decimal_to_cents
+from financeiro.money import cents_to_money
 from financeiro.portfolio_positions import load_open_fixed_income_maturities
 from financeiro.secure_config import SecureConfigError, load_email_config
 from financeiro.spending_limits import list_spending_limits_with_consumption
@@ -21,16 +20,21 @@ def build_cockpit_notifications(
     portfolio_events: Iterable[dict] | None = None,
     limits_loader: Callable = list_spending_limits_with_consumption,
     calendar_loader: Callable = get_cockpit_calendar,
-    totals_loader: Callable = build_currency_totals_for_user,
+    totals_loader: Callable | None = None,
+    negative_balance_loader: Callable = build_projected_negative_balances_for_user,
     portfolio_positions_loader: Callable | None = None,
 ) -> dict:
     """Compila notificações financeiras sem depender do snapshot mensal do Cockpit."""
     reference_date = reference_date or date.today()
     month = reference_date.strftime("%Y-%m")
 
-    # spec: cockpit/alertas-cockpit v1.5 — critérios 1, 3, 4, 5, 6 e 11
+    # spec: cockpit/alertas-cockpit v1.13 — critérios 1, 3, 4, 5, 6, 11 e 22
     critical = _limit_notifications(limits_loader(user_id, month), month)
-    critical.extend(_negative_balance_notifications(totals_loader(user_id, month), month))
+    # totals_loader permanece como ponto de compatibilidade para integrações que
+    # já injetavam o agregador do Cockpit; o formato esperado agora é o evento
+    # diário produzido por negative_balance_loader.
+    negative_rows = (totals_loader or negative_balance_loader)(user_id, month)
+    critical.extend(_negative_balance_notifications(negative_rows, month))
 
     try:
         positions = list(
@@ -50,6 +54,9 @@ def build_cockpit_notifications(
     informational = _maturity_notifications(calendar.get("maturity_30_days") or [], reference_date)
     informational.extend(_portfolio_event_notifications(portfolio_events or [], reference_date))
     informational.extend(_revolving_swap_notifications(user_id))
+    monthly_close = _monthly_close_notification(user_id, reference_date)
+    if monthly_close:
+        informational.append(monthly_close)
     _apply_seen_state(user_id, informational)
     for item in informational:
         if item["type"] == "revolving_swap" and item["seen"]:
@@ -109,7 +116,7 @@ def _revolving_zero_balance_notifications(user_id: int) -> list[dict]:
 
 
 def _backup_failure_notifications(user_id: int) -> list[dict]:
-    # spec: cockpit/alertas-cockpit v1.5 — critério 15
+    # spec: cockpit/alertas-cockpit v1.13 — critério 15
     # Backup policy is installation-wide; only its responsible user can resolve settings.
     with get_connection() as conn:
         row = conn.execute(
@@ -162,6 +169,102 @@ def _revolving_swap_notifications(user_id: int) -> list[dict]:
     ]
 
 
+def _monthly_close_notification(user_id: int, reference_date: date) -> dict | None:
+    previous_month_date = reference_date.replace(day=1) - timedelta(days=1)
+    previous_month = previous_month_date.strftime("%Y-%m")
+    with get_connection() as conn:
+        account_pending = conn.execute(
+            """SELECT COUNT(*) AS total, COUNT(DISTINCT t.account_id) AS owners
+               FROM transactions t
+               JOIN checking_accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+               WHERE t.user_id = ? AND t.archived_at IS NULL AND a.archived_at IS NULL
+                 AND substr(t.date, 1, 7) = ? AND (t.reconciled_at IS NULL OR t.reconciled_at = '')""",
+            (user_id, previous_month),
+        ).fetchone()
+        card_pending = conn.execute(
+            """SELECT COUNT(*) AS total, COUNT(DISTINCT t.credit_card_id) AS owners
+               FROM credit_card_transactions t
+               JOIN credit_cards c ON c.id = t.credit_card_id AND c.user_id = t.user_id
+               WHERE t.user_id = ? AND t.archived_at IS NULL AND c.archived_at IS NULL
+                 AND t.invoice_month = ? AND (t.reconciled_at IS NULL OR t.reconciled_at = '')""",
+            (user_id, previous_month),
+        ).fetchone()
+        account_unclassified = conn.execute(
+            """SELECT COUNT(*) AS total
+               FROM transactions t
+               JOIN checking_accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+               WHERE t.user_id = ? AND t.archived_at IS NULL AND a.archived_at IS NULL
+                 AND substr(t.date, 1, 7) = ? AND t.type IN ('income', 'expense')
+                 AND t.category_id IS NULL
+                 -- spec: cockpit/alertas-cockpit v1.13 — critérios 23 e 24
+                 -- Resgates e créditos de encerramento do Portfólio já têm
+                 -- classificação pela origem financeira, mesmo sem categoria.
+                 AND NOT EXISTS (
+                     SELECT 1 FROM investment_redemptions r
+                     WHERE r.user_id = t.user_id AND r.transaction_id = t.id
+                 )
+                 AND NOT (
+                     t.type = 'income'
+                     AND t.description LIKE 'Encerramento - %'
+                     AND EXISTS (
+                         SELECT 1
+                         FROM investment_closed_positions p
+                         WHERE p.user_id = t.user_id
+                           AND p.account_id = t.account_id
+                           AND substr(p.closed_at, 1, 10) = t.date
+                           AND p.closing_value_cents = t.amount_cents
+                     )
+                 )""",
+            (user_id, previous_month),
+        ).fetchone()
+        card_unclassified = conn.execute(
+            """SELECT COUNT(*) AS total
+               FROM credit_card_transactions t
+               JOIN credit_cards c ON c.id = t.credit_card_id AND c.user_id = t.user_id
+               WHERE t.user_id = ? AND t.archived_at IS NULL AND c.archived_at IS NULL
+                 AND t.invoice_month = ? AND t.category_id IS NULL""",
+            (user_id, previous_month),
+        ).fetchone()
+    pending = int(account_pending["total"] or 0) + int(card_pending["total"] or 0)
+    owners = int(account_pending["owners"] or 0) + int(card_pending["owners"] or 0)
+    unclassified = int(account_unclassified["total"] or 0) + int(card_unclassified["total"] or 0)
+    if pending == 0 and unclassified == 0:
+        return None
+    month_label = _month_label(previous_month)
+    details = []
+    if pending:
+        pending_label = "lançamento" if pending == 1 else "lançamentos"
+        details.append(f"{pending} {pending_label} não conciliado(s)")
+    if owners:
+        details.append(f"{owners} conta(s)/cartão(ões) com pendências")
+    if unclassified:
+        unclassified_label = "lançamento" if unclassified == 1 else "lançamentos"
+        details.append(f"{unclassified} {unclassified_label} sem classificação")
+    description = (
+        f"{month_label} tem {', '.join(details)}. "
+        "Revise o demonstrativo antes de iniciar o novo mês."
+    )
+    return _item(
+        f"monthly_close:{previous_month}", "monthly_close", "cashflow",
+        f"Feche {month_label}", description, previous_month,
+        "Abrir demonstrativo", "reports", {"month": previous_month, "tab": "statement"}, seen=False,
+        actions=[
+            {"label": "Abrir demonstrativo", "route": "reports", "params": {"month": previous_month, "tab": "statement"}},
+            {"label": "Ver conciliação pendente", "route": "transactions", "params": {"month": previous_month, "status": "pending"}},
+            {"label": "Ver sem classificação", "route": "reports", "params": {"month": previous_month, "tab": "unclassified"}},
+        ],
+    )
+
+
+def _month_label(month: str) -> str:
+    year, month_number = month.split("-")
+    names = (
+        "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    )
+    return f"{names[int(month_number) - 1]} de {year}"
+
+
 def mark_informational_seen(user_id: int, notification_ids: Iterable[str]) -> int:
     ids = sorted({str(item or "").strip() for item in notification_ids if str(item or "").strip()})
     if len(ids) > 500 or any(len(item) > 200 for item in ids):
@@ -198,18 +301,47 @@ def _limit_notifications(rows: Iterable[dict], month: str) -> list[dict]:
 def _negative_balance_notifications(rows: Iterable[dict], month: str) -> list[dict]:
     result = []
     for row in rows:
-        amount = Decimal(str(row.get("current") or "0"))
-        if amount >= 0:
+        negative_cents = int(row.get("negative_cents") or 0)
+        negative_date = str(row.get("first_negative_date") or "")
+        if negative_cents <= 0 or not negative_date:
             continue
-        cents = decimal_to_cents(abs(amount))
         currency = str(row.get("currency") or "BRL")
+        account_id = row.get("account_id")
+        account_name = str(row.get("account_name") or "Conta")
+        formatted_date = _short_date(negative_date)
+        causes = list(dict.fromkeys(str(item) for item in (row.get("causes") or []) if str(item).strip()))
+        cause_text = _join_causes(causes or ["compromissos previstos"])
         result.append(_item(
-            f"projected_negative_balance:{currency}:{month}", "projected_negative_balance", "cashflow",
-            f"Saldo projetado negativo em {currency}",
-            f"A projeção do mês indica saldo negativo de {currency} {cents_to_money(cents)}.",
-            month, "Ver extrato", "transactions", {"month": month},
+            f"projected_negative_balance:{account_id}:{negative_date}", "projected_negative_balance", "cashflow",
+            f"Saldo previsto ficará negativo em {formatted_date}",
+            f"Conta: {account_name}. Estimativa de -{_localized_money(negative_cents, currency)} após {cause_text}.",
+            negative_date, "Ver extrato", "transactions", {"month": month, "account_id": account_id},
         ))
     return result
+
+
+def _short_date(value: str) -> str:
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return value
+    return parsed.strftime("%d/%m")
+
+
+def _localized_money(cents: int, currency: str) -> str:
+    symbol = {"BRL": "R$", "USD": "US$", "EUR": "€"}.get(currency, currency)
+    raw = cents_to_money(abs(int(cents)))
+    integer, fraction = raw.split(".", 1)
+    grouped = f"{int(integer):,}".replace(",", ".")
+    return f"{symbol} {grouped},{fraction}"
+
+
+def _join_causes(causes: list[str]) -> str:
+    if len(causes) == 1:
+        return causes[0]
+    if len(causes) == 2:
+        return f"{causes[0]} e {causes[1]}"
+    return f"{', '.join(causes[:-1])} e {causes[-1]}"
 
 
 def _overdue_account_notifications(rows: Iterable[dict]) -> list[dict]:
@@ -320,13 +452,15 @@ def _apply_seen_state(user_id: int, rows: list[dict]) -> None:
         row["seen"] = row["id"] in seen
 
 
-def _item(item_id, item_type, category, title, description, date_or_period, label, route, params, seen=None):
+def _item(item_id, item_type, category, title, description, date_or_period, label, route, params, seen=None, actions=None):
     item = {
         "id": str(item_id), "type": item_type, "category": category,
         "title": str(title)[:45], "description": str(description),
         "date_or_period": str(date_or_period),
         "action": {"label": label, "route": route, "params": params},
     }
+    if actions is not None:
+        item["actions"] = actions
     if seen is not None:
         item["seen"] = bool(seen)
     return item

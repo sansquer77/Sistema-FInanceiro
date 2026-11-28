@@ -23,6 +23,18 @@ LOCAL_MODEL_CATALOG = (
         "estimated_vram": "1,4 GB",
     },
     {
+        "id": "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+        "label": "Qwen 2.5 0.5B Instruct",
+        "description": "Modelo ultracompacto com boa aderência a instruções e menor consumo.",
+        "estimated_vram": "≈1,0 GB",
+    },
+    {
+        "id": "SmolLM2-135M-Instruct-q0f16-MLC",
+        "label": "SmolLM2 135M Instruct",
+        "description": "Menor opção para testar a compatibilidade do Safari e reduzir o uso de memória.",
+        "estimated_vram": "≈500 MB",
+    },
+    {
         "id": "gemma3-1b-it-q4f16_1-MLC",
         "label": "Gemma 3 1B",
         "description": "Modelo compacto para reduzir o uso de memória.",

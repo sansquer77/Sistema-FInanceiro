@@ -2,8 +2,8 @@
 tipo: design
 area: meta
 status: implementado
-versao: 4.2
-atualizado: 2026-09-27
+versao: 5.36
+atualizado: 2026-11-26
 relacionados:
   - "[[arquitetura]]"
   - "[[specs/frontend-modularizacao]]"
@@ -15,11 +15,94 @@ aliases: ["Design System", "Tokens Visuais", "Precisão Institucional"]
 # Design System — Precisão Institucional
 
 > [!info] Status
-> **implementado** · versão: `4.2` · área: `meta` · atualizado em 2026-09-27 · relacionados: [[arquitetura]], [[specs/frontend-modularizacao]], [[specs/frontend-fundacao-v2]]
+> **implementado** · versão: `5.36` · área: `meta` · atualizado em 2026-11-26 · relacionados: [[arquitetura]], [[specs/frontend-modularizacao]], [[specs/frontend-fundacao-v2]]
 
 ## Personalidade da marca
 
-Autoritária, sistemática e altamente técnica. A interface deve evocar confiabilidade absoluta e clareza — estilo **Corporativo Moderno** com tendências **Minimalistas**. Prioriza densidade de dados e legibilidade em vez de elementos decorativos. Interesse visual gerado por alinhamento preciso e uso estratégico de cores categóricas.
+Confiável, sistemática e premium sem perder precisão. A interface deve evocar segurança e clareza — estilo **Corporativo Moderno** com tendências **Minimalistas e Editoriais**. Prioriza densidade de dados e legibilidade, mas usa hierarquia, espaço e contraste controlado para não parecer uma ferramenta técnica de administração.
+
+## Direção premium do shell
+
+O shell visual — menu, cabeçalho, superfícies e tipografia — deve funcionar como uma moldura silenciosa para os dados financeiros. A sofisticação vem de contenção: superfícies próximas entre si, bordas de baixo contraste, um único destaque de navegação e tipografia com hierarquia clara.
+
+- A navegação principal é neutra por padrão; azul identifica o módulo ativo; vermelho, verde e laranja conservam seus significados semânticos ou de interface.
+- Alertas no menu usam um ponto ou badge discreto e não transformam uma rota inteira em superfície crítica quando ela não está ativa.
+- O menu expandido separa identidade, navegação principal e utilidades do usuário; Preferências, ajuda, Sobre e Sair ficam visualmente subordinados aos módulos financeiros.
+- A sidebar deve ter três zonas explícitas: identidade, navegação principal e utilidades; a zona de utilidades fica ancorada visualmente na parte inferior quando houver espaço.
+- A navegação principal não usa scrollbar própria em desktop; a densidade é ajustada por espaçamento e os grupos podem ser recolhidos para preservar acesso sem criar uma lista operacional contínua.
+- No modo recolhido, cada item mantém `title`, foco visível e estado ativo identificável pelo marcador lateral, mesmo sem o rótulo textual.
+- O cabeçalho global combina um título de tela expressivo, contexto curto e ações compactas, sem transformar todos os controles em caixas de igual peso.
+- A interface pode manter o modo escuro como ambiente analítico, mas reduz a sensação técnica com menos linhas visíveis, mais respiro e contraste de superfície cuidadosamente graduado.
+- A superfície raiz de flyovers, drawers e diálogos usa `--content-surface`: branca no tema claro e escura no tema escuro; variações de tom ficam restritas a cartões internos e estados semânticos.
+- Quadros financeiros com colunas numéricas, como Saldos por moeda, mantêm respiro lateral uniforme e uma separação mínima adicional antes dos valores alinhados à direita, evitando colisão visual com a moldura em desktops compactos.
+- Em quadros financeiros compactos, as colunas devem ser fluidas e truncar apenas rótulos auxiliares; a superfície não deve criar uma barra de rolagem horizontal para acomodar os valores.
+- O gráfico completo de Tendências responde à largura real do painel, sem largura mínima fixa ou rolagem horizontal; a profundidade vem dos filtros, tooltips e séries, não de uma tela mais larga que o viewport.
+- A aba Tendências usa três módulos visuais principais — Evolução, Orçamento e Achados — com métricas integradas ao gráfico, listas editoriais sem cards repetidos e notas de confiança tratadas como contexto.
+- Eventos pontuais formam um único agrupamento com bullets de receitas e despesas; limites formam um único agrupamento e qualquer recorrência de ultrapassagem exibe a orientação de revisão dentro do próprio agrupamento.
+- A aba Assinaturas e o flyover analítico usam o mesmo conjunto completo de serviços identificados; a aba resume a leitura e o flyover acrescenta os metadados detalhados, sem ocultar itens por corte arbitrário.
+- Conjuntos de abas do app usam uma faixa leve compartilhada, sem contorno individual nos itens; a aba ativa é indicada por superfície mais elevada, contraste tipográfico e um indicador inferior discreto, com foco visível preservado.
+- O Cockpit deve concentrar a primeira leitura em uma situação compacta de Saúde Financeira, quatro KPIs, Evolução mensal e Orçamento do mês; detalhes completos continuam nas abas e módulos de origem.
+- As abas analíticas do Cockpit, como Consultor e Saúde Financeira, compartilham a mesma moldura editorial: eyebrow, título, contexto curto, divisor discreto e ritmo vertical; cada aba mantém sua densidade e seus controles próprios.
+- Formulários de cadastro de Limites seguem o padrão de flyover de Lançamentos: superfície temática única, cabeçalho fixo, corpo rolável e campos distribuídos em duas colunas quando houver espaço; a listagem de uso também pode usar duas colunas e recolhe para uma em desktops compactos.
+- Objetivos usa a mesma gramática de Limites: cadastro em flyover, ação de abertura junto à listagem, cabeçalho estável, corpo rolável e cards de acompanhamento ocupando a largura disponível.
+- O Histórico do Consultor segue a mesma moldura editorial da aba: cabeçalho contextual, filtro contido e lista linear com separadores discretos, sem transformar cada relatório em um card pesado.
+- Limites e Relatórios usam cabeçalhos editoriais, métricas em superfícies silenciosas, estados compartilhados e listas/tabelas com bordas de baixa ênfase; a densidade se reorganiza em desktops compactos sem criar compressão horizontal desnecessária.
+- “Orçamento do mês” representa limites cadastrados versus realizado. Compromissos recorrentes podem aparecer em telas analíticas, mas não devem ser rotulados como orçamento.
+- Gráficos incorporados ao resumo usam altura reduzida, seis meses com movimento por padrão, legenda curta e insight textual; a aba Tendências conserva filtros, Budget x Realizado completo e achados.
+- Saldos do resumo usam uma única coluna de valor conciliado para contas e cartões. Projeções e competência de faturas ficam nas telas detalhadas para evitar duplicidade semântica.
+- O cabeçalho usa um único sino de notificações. Criticidade e informativos são diferenciados dentro do flyout, não por múltiplos botões competindo com as abas.
+- Cabeçalhos de cards do Cockpit usam a mesma gramática: eyebrow contextual discreto, título principal de `18px`/peso `850`, ação alinhada no topo e chevron neutro para disclosures. O texto do eyebrow varia por contexto, mas escala, ritmo e comportamento permanecem únicos.
+- Itens informativos podem ter uma ação primária e uma secundária; os botões ficam agrupados, com peso visual neutro e sem transformar um lembrete em alerta crítico.
+- Ações contextuais do resumo, como “Ver Tendências” e “Ver Limites”, ficam alinhadas ao título do painel e usam o mesmo peso visual secundário.
+- Saldos por moeda e Portfólio por tipo podem compartilhar uma faixa em duas colunas no desktop; o breakpoint de `860px` empilha os painéis para preservar largura de leitura.
+- O flyout de notificações é uma superfície de topo: fica ancorado abaixo do cabeçalho, no canto superior direito, com altura de conteúdo estável e rolagem interna.
+- As abas do flyout usam uma faixa própria de baixa ênfase, rótulos explícitos, contadores em pílula e estado ativo com superfície, borda e cor semântica controladas; a troca não desloca o painel.
+- As faixas do resumo do Cockpit usam um único gap vertical estrutural; margens específicas de painéis não devem produzir degraus visuais entre cards.
+- A faixa executiva principal usa três colunas para Saldos, Portfólio e Dívidas acima de `1280px` CSS. O layout compacto até `1280px` reduz para duas colunas e coloca Dívidas em largura total; o estreito empilha tudo.
+- Gráficos executivos de uma mesma faixa devem compartilhar altura e começar após o maior card da faixa anterior, mantendo uma base visual alinhada.
+- Tendências pode ter subtabs contextuais, como **Visão geral** e **Assinaturas**, sem promover cada análise a uma opção da navegação principal.
+- Painéis analíticos de recorrências usam flyover de leitura, com resumo financeiro no topo, lista de itens e metadados em grade responsiva; não devem parecer formulários.
+- O flyover analítico mantém a superfície elevada, borda discreta, cabeçalho estável e rolagem interna; em desktop compacto reduz a grade de metadados sem reduzir a legibilidade dos valores.
+- Identificação de serviços recorrentes é evidencial: nome específico e cor de confiança alta somente quando a descrição sustenta o rótulo; itens ambíguos permanecem neutros.
+- Lançamentos usam três níveis de leitura: contexto selecionado, filtros da consulta e resultado; cada nível recebe sua própria hierarquia de eyebrow, título, controle e metadado.
+- O contador da listagem deve funcionar como resumo de estado, destacando o total e mantendo conciliados/pendentes em texto secundário, sem transformar a contagem em um card concorrente.
+- As linhas de lançamentos priorizam descrição e valor; conta, tipo, categoria, recorrência, tags e conciliação permanecem como metadados leves, com alinhamento tabular e ações subordinadas.
+- Dentro de um mesmo formulário, `input`, `select` e `input[type="date"]` compartilham altura, padding vertical e linha de base; diferenças nativas de controle não devem criar degraus visuais.
+- Todos os formulários usam um ritmo vertical comum entre linhas, grupos condicionais e mensagens; o modo compacto reduz esse ritmo de forma controlada sem encostar rótulos e controles.
+- Uma ação auxiliar sem campo próprio, como `Buscar cota`, alinha-se à base dos controles vizinhos sem criar um rótulo visual vazio ou uma coluna concorrente.
+- A primeira leitura do Portfólio deve privilegiar um KPI patrimonial principal, métricas secundárias e uma única visualização curta; a aba Análise continua sendo o lugar dos detalhamentos de composição.
+- O gráfico de evolução do Portfólio usa altura contida e uma unidade única de rentabilidade percentual: linhas da carteira permanecem separadas por moeda e CDI/IPCA aparecem como benchmarks tracejados, com legenda discreta.
+- A evolução compacta reaproveita séries mensais existentes; se só houver rentabilidade percentual, ela pode ser exibida sem fabricar histórico. Não se misturam valores monetários e percentuais na mesma escala.
+- A comparação de rentabilidade vive no gráfico compacto da aba Posição; botão ou drawer paralelo não devem repetir a mesma leitura.
+- As abas do Portfólio compartilham uma moldura editorial: eyebrow contextual, título da aba, descrição curta e metadado auxiliar quando houver; o conteúdo específico começa depois dessa orientação.
+- Cards de Análise usam `align-items: start` e não se esticam para preencher o card vizinho; a altura deve comunicar o volume real de cada agrupamento.
+- Metas apresenta a orientação antes dos campos e mantém total planejado e ação de salvar no mesmo rodapé, com peso visual secundário para a ação até que o total seja válido.
+- Eventos e Histórico tratam tabelas como superfícies analíticas: cabeçalhos de seção, estados vazios, fontes e subtítulos devem preservar hierarquia e reflow em desktop compacto.
+- A coluna de eventos “Estimativa bruta” usa a mesma moeda do valor por cota/ação, exibe valores monetários com duas casas decimais, fica visualmente separada do valor oficial por unidade e nunca usa cor semântica para sugerir que o recebimento é líquido ou garantido.
+- O rodapé de Eventos deve explicar a fórmula, a origem pública dos dados e as principais limitações financeiras — impostos, taxas, corretagem, retenções, câmbio, alterações de posição e cancelamentos — sem transformar a tabela em um aviso crítico.
+
+## Camada de conteúdo
+
+A camada de conteúdo continua densa porque precisa apresentar dados financeiros, mas a hierarquia deixa de depender de uma borda em cada elemento. O canvas da área autenticada cria um contraste neutro e discreto; os painéis principais recebem a maior elevação; listas e controles internos usam superfícies secundárias e linhas apenas quando ajudam a separar informação.
+
+| Token | Tema claro | Tema escuro | Uso |
+|---|---|---|---|
+| `--content-canvas` | `#f7f8fc` | `#14161b` | Fundo da área autenticada e respiro entre painéis. |
+| `--content-surface` | `#ffffff` | `#181a20` | Painéis principais, drawers e controles elevados. |
+| `--content-surface-low` | `#fbfcfe` | `#1c1f26` | Linhas, cards internos, campos e estados neutros. |
+| `--content-surface-hover` | `#f1f4f9` | `#20232b` | Hover e foco visual não semântico. |
+| `--content-line` | `rgba(19, 27, 46, .09)` | `rgba(244, 246, 251, .10)` | Divisores e contornos estruturais leves. |
+| `--content-line-strong` | `rgba(19, 27, 46, .14)` | `rgba(244, 246, 251, .16)` | Campos e limites que precisam de leitura adicional. |
+| `--content-shadow` | `0 8px 24px rgba(19, 27, 46, .04)` | `0 10px 30px rgba(0, 0, 0, .16)` | Elevação discreta de painéis; nunca decoração de cada linha. |
+
+Regras de aplicação:
+
+- O canvas deve ser percebido como respiro, não como uma nova cor de marca; no escuro, permanece próximo do fundo para preservar o ambiente analítico.
+- Painéis principais podem usar borda e sombra muito suaves. Linhas de listas e cards internos começam transparentes e aparecem no hover ou quando a separação for necessária.
+- Campos recebem superfície baixa e borda discreta; o foco continua usando o token de acessibilidade existente.
+- Títulos de seção usam peso e tracking para orientar a leitura; labels, metadados e textos auxiliares usam menor peso e contraste secundário.
+- Um painel pode ter várias informações sem criar vários destaques cromáticos: azul fica para ação/seleção, enquanto verde, vermelho, laranja e amarelo mantêm significado semântico.
+- O raio de 14–18px é reservado para agrupamentos de conteúdo; elementos compactos, como controles e linhas de lista, usam raios menores.
 
 ---
 
@@ -47,7 +130,7 @@ Autoritária, sistemática e altamente técnica. A interface deve evocar confiab
 | `--surface-dim` | `#d2d9f4` | Fundos desabilitados / inativos. |
 
 > [!note] Fundo da página
-> No tema claro o fundo da tela é **branco** (`#ffffff`), no escuro é o tom base sólido (`#101114`). A separação entre as seções do layout é feita pelos **cards** (fundo de card + borda `1px` em `--outline-variant`), nunca por tonalidades diferentes no fundo da página. Evite reintroduzir fundos coloridos na página (ex.: lilás) para hierarquizar seções: a hierarquia deve vir dos cards, do espaçamento e do agrupamento.
+> Nas áreas públicas e de autenticação, o fundo pode permanecer branco (`#ffffff`) no tema claro e `#101114` no escuro. Na área autenticada, `--content-canvas` cria um respiro neutro entre o shell e os painéis; não é uma cor de marca nem substitui a hierarquia dos cards, do espaçamento e do agrupamento.
 
 ### Textos e bordas
 
@@ -191,9 +274,26 @@ Grade de linha de base: **4px** (todos os valores são múltiplos de 4px).
 
 ### Menu de navegação (Sidebar)
 
-- **Gaps**: Grupos separados por `12px`. Itens do mesmo grupo separados por `4px` (`--spacing-xs`).
+- **Zonas**: `.sidebar-brand` identifica o produto e o usuário; `.app-nav-main` reúne Cockpit, Cadastro, Lançamentos e Gestão; `.app-nav-utility` reúne Preferências, Instruções, Sobre e Sair.
+- **Gaps**: Grupos separados por `10–12px`. Itens do mesmo grupo separados por `2–4px` (`--spacing-xs`).
 - **Botões (`.nav-button`)**: Altura mínima de `32px` para garantir densidade de dados sem comprometer a área de clique.
 - **Hierarquia**: Títulos de grupos (ex: "Cadastro", "Gestão") devem ser concisos e agrupar itens logicamente.
+- No shell premium, os títulos dos grupos usam escala menor, caixa alta e tracking discreto; não competem visualmente com os itens acionáveis.
+- A zona de utilidades fica separada por uma linha de baixa ênfase e ocupa a zona inferior da sidebar quando houver espaço vertical.
+- Chevrons usam cor neutra e só indicam expansão; não competem com o texto do grupo.
+- O estado ativo usa a superfície do container ativo, borda de baixa ênfase e um marcador primário lateral fino; alertas permanecem como indicador secundário.
+- Em telas curtas, o menu reduz gaps e padding antes de recorrer a rolagem; a navegação não deve exibir uma scrollbar própria no desktop.
+- Em modo recolhido, `title` fornece tooltip nativo, `:focus-visible` fornece foco persistente e o item ativo preserva a barra lateral azul.
+
+### Desktop compacto
+
+O app considera a largura útil da janela, em pixels CSS, e não o tamanho físico do monitor. Entre `861px` e `1180px`, a sidebar entra automaticamente em modo compacto, a preferência manual continua disponível pelo controle de expandir/recolher e volta a ser respeitada quando a janela deixa essa faixa.
+
+- O cenário de referência é `1280×800`; `1024×768` funciona como estresse de largura e altura.
+- O conteúdo principal mantém no máximo duas colunas quando houver espaço; abaixo disso os grids se reorganizam sem overflow horizontal.
+- O cabeçalho reduz o título e permite que as ações se reorganizem; a busca não deve forçar o título para fora da área útil.
+- A sidebar compacta mantém ícones, tooltip nativo, foco visível e marcador lateral do módulo ativo.
+- O modo compacto não altera regras de negócio, dados, rotas ou preferências de tema/densidade.
 - Itens de menu não devem repetir o mesmo rótulo em grupos diferentes quando a intenção for distinta; prefira nomes orientados à tarefa, como **Minhas Contas**, **Meus Cartões**, **Extrato de Contas** e **Fatura de Cartões**.
 - O título exibido no cabeçalho da página deve reforçar o mesmo significado do item acionado no menu, evitando que a navegação volte a depender apenas do grupo pai para desambiguação.
 
@@ -215,6 +315,7 @@ Grade de linha de base: **4px** (todos os valores são múltiplos de 4px).
 ### Cabeçalho global, filtros e tabelas
 
 - O `.topbar` é sticky em todos os módulos autenticados, usa fundo sólido `--bg`, linha inferior e `isolation: isolate`; conteúdo nunca aparece por transparência atrás dele.
+- O `.topbar` usa título com tracking negativo, eyebrow em caixa alta e ações compactas com bordas de baixo contraste; o título da tela é o elemento de maior peso do shell.
 - Toolbars de busca e filtro usam `.filter-toolbar`, com fundo de superfície baixa, borda `--outline-variant`, raio padrão e espaçamento de 8–12px.
 - Filtros empilham em uma coluna abaixo de 860px; controles segmentados dividem a largura disponível quando isso melhora a leitura.
 - Tabelas ficam em um wrapper com `overflow: auto`, borda e fundo de painel. Não reduza artificialmente colunas monetárias para caber no mobile: preserve `min-width` e permita rolagem horizontal.
@@ -358,9 +459,18 @@ Padrão único em toda a aplicação, conforme o modelo usado no menu **Preferê
 
 ### Formulários de lançamento
 
-- Nas telas de Lançamentos de contas e Lançamentos de cartões, o formulário principal deve permanecer visível no desktop/tablet durante a rolagem da lista, usando comportamento sticky dentro da coluna esquerda.
-- Quando o formulário for maior que a altura disponível, a rolagem deve acontecer dentro do próprio painel para manter cabeçalho e ações acessíveis sem ocultar a lista.
-- Em mobile, o formulário volta ao fluxo normal da página para preservar área útil e evitar sobreposição com listas e controles.
+- Nas telas de Lançamentos de contas e Lançamentos de cartões, a listagem ocupa a largura principal e o formulário completo abre em flyover lateral, liberando a tela para consulta dos lançamentos.
+- O flyover usa largura confortável de até `760px` em desktops, reduz proporcionalmente em viewports menores e ocupa a largura disponível em telas estreitas.
+- O seletor de contexto (conta ou cartão) permanece fora do flyover, junto à área consultada, para permitir trocar a origem da listagem sem abrir o formulário.
+- Quando o formulário for maior que a altura disponível, a rolagem deve acontecer dentro do próprio corpo do flyover para manter cabeçalho e ações acessíveis sem ocultar a lista.
+- Em mobile, o flyover ocupa a largura disponível e os campos respondem à largura interna para preservar área útil e evitar compressão dos controles.
+- Lançamentos de contas e cartões devem compartilhar a mesma gramática: eyebrow contextual, título de seção de peso equivalente, toolbar de filtros em superfície baixa e linhas com raio/hover consistentes.
+- O contexto selecionado (conta ou cartão) deve aparecer como controle de contexto discreto, separado visualmente da listagem e sem competir com o título do módulo.
+- Resumos de saldo e fatura usam a mesma superfície interna e os mesmos tokens de linha; cores semânticas ficam restritas ao valor/status e à borda lateral de uma linha quando necessário.
+- Em desktop, a listagem de lançamentos ocupa a largura principal; o formulário completo abre em flyover lateral de até `760px`, com largura suficiente para manter campos relacionados confortáveis e rolagem somente no corpo do formulário.
+- O flyover de lançamento deve preservar foco, fechamento por Escape, clique no overlay, botão explícito de fechar e restauração do foco ao acionador; o formulário não pode perder campos, avisos, validações ou regras condicionais.
+- A grade interna do formulário deve responder à largura real do flyover: campos relacionados podem permanecer em duas colunas quando houver espaço e empilham quando a largura útil ficar estreita, independentemente da largura total da viewport.
+- Mensagens auxiliares vazias não reservam espaço; avisos contextuais ocupam a largura completa quando explicam uma regra que se aplica ao grupo de campos.
 
 ### Gráficos compartilhados da v2
 
@@ -409,6 +519,49 @@ Padrão único em toda a aplicação, conforme o modelo usado no menu **Preferê
 
 ## Changelog
 
+- `5.36` — 2026-11-26 — Estende a camada premium compartilhada a Contas, Cartões, Importação, Categorias, Histórico, Preferências, Instruções e Sobre, com superfícies leves e reflow compacto.
+- `5.35` — 2026-11-26 — Define que orientações de módulo sem necessidade de leitura estreita respondem à largura útil real, evitando quebras artificiais em desktops amplos.
+- `5.34` — 2026-11-26 — Estende a linguagem premium a Empréstimos e Efeito Borboleta: superfícies silenciosas, cards editoriais, hierarquia de resultados e reflow para desktops compactos.
+- `5.33` — 2026-11-26 — Alinha Objetivos ao flyover de Limites e à mesma distribuição responsiva da listagem.
+- `5.32` — 2026-11-26 — Remove a segunda coluna vazia herdada do workspace de Limites e mantém a divisão em colunas apenas nos cards de uso.
+- `5.31` — 2026-11-26 — Corrige a precedência de alinhamento do painel de uso de Limites para ocupar toda a largura disponível.
+- `5.30` — 2026-11-26 — Corrige o alinhamento do workspace de Limites para ocupar toda a largura disponível antes de distribuir os itens em colunas.
+- `5.29` — 2026-11-26 — Padroniza o cadastro de Limites no flyover de Lançamentos e define a distribuição responsiva em duas colunas para formulário e listagem.
+- `5.28` — 2026-11-26 — Aplica a gramática de estados, cabeçalhos, métricas e listas editoriais às telas de Limites e Relatórios, com reflow para desktops compactos.
+- `5.27` — 2026-11-26 — Trata o Histórico do Consultor como subaba editorial, com cabeçalho contextual, filtro contido e linhas leves para leitura de relatórios anteriores.
+- `5.26` — 2026-11-26 — Equaliza Consultor e Saúde Financeira no Cockpit com cabeçalho editorial compartilhado, divisor de baixa ênfase, superfícies internas coerentes e reflow para desktops compactos.
+- `5.25` — 2026-11-26 — Alinha a lista da aba Assinaturas ao conjunto completo do flyover e reduz cards internos redundantes na visão resumida.
+- `5.24` — 2026-11-26 — Consolida eventos pontuais e limites em agrupamentos únicos com bullets, evitando títulos repetidos e mantendo a revisão de limite no contexto correto.
+- `5.23` — 2026-11-26 — Reorganiza a composição visual de Tendências para reduzir cards, integrar métricas à evolução e transformar achados e confiança em leitura editorial.
+- `5.22` — 2026-11-26 — Torna o gráfico completo de Tendências fluido em desktops compactos e remove a rolagem horizontal criada pela largura mínima fixa.
+- `5.21` — 2026-11-26 — Remove a largura mínima fixa do quadro Saldos por moeda e torna as colunas fluidas para eliminar a rolagem lateral em desktops compactos.
+- `5.20` — 2026-11-26 — Ajusta o respiro interno do quadro Saldos por moeda e protege a coluna numérica contra proximidade excessiva da moldura.
+- `5.19` — 2026-11-26 — Padroniza a superfície raiz de flyovers, drawers e diálogos para acompanhar integralmente o tema claro/escuro, eliminando o fundo lilás dos alertas.
+- `5.18` — 2026-11-26 — Unifica a linguagem visual das abas do app em uma faixa leve, com seleção por contraste, indicador discreto e foco acessível.
+- `5.16` — 2026-11-26 — Define a apresentação conservadora da estimativa bruta de Eventos, com fórmula e disclaimers financeiros no rodapé.
+- `5.15` — 2026-11-26 — Define a moldura editorial compartilhada das abas do Portfólio, cards de Análise sem estiramento e tratamento responsivo de Metas, Eventos e Histórico.
+- `5.14` — 2026-11-26 — Unifica no gráfico compacto do Portfólio a rentabilidade por moeda com CDI e IPCA, usando benchmarks tracejados e removendo a visualização redundante por botão/drawer.
+- `5.13` — 2026-11-26 — Define o reaproveitamento das séries mensais existentes na evolução compacta do Portfólio, com fallback explícito para rentabilidade.
+- `5.12` — 2026-11-26 — Define a hierarquia premium do topo do Portfólio e o gráfico compacto de evolução patrimonial por moeda.
+- `5.11` — 2026-11-26 — Harmoniza o ritmo vertical de todos os formulários e define o alinhamento de ações auxiliares sem rótulo visual redundante.
+- `5.10` — 2026-11-26 — Padroniza altura e alinhamento entre campos de texto, seleção e data nos flyovers de formulário.
+- `5.9` — 2026-11-26 — Consolida a hierarquia visual de contexto, filtros, contagem e linhas nas telas de Lançamentos, mantendo a densidade adequada para desktops compactos.
+- `5.8` — 2026-11-25 — Define subtabs analíticas dentro de Tendências e o padrão visual do flyover de assinaturas, com leitura conservadora da confiança de identificação.
+- `5.7` — 2026-11-25 — Amplia o flyover de lançamentos para até `760px` e mantém os seletores de conta/cartão fora do formulário para troca de contexto sem abrir o painel.
+- `5.6` — 2026-11-24 — Define o formulário de lançamentos como flyover lateral, com largura confortável, foco acessível, grupos responsivos e mensagens condicionais sem espaço vazio.
+- `5.5` — 2026-11-24 — Padroniza a camada visual das telas de lançamentos de contas e cartões, unificando cabeçalhos, formulários, toolbars, resumos e linhas sem alterar os contratos funcionais.
+- `5.4` — 2026-11-24 — Define o agrupamento visual de múltiplas ações em informativos do flyout.
+- `5.3` — 2026-11-24 — Unifica os cabeçalhos do Cockpit em uma gramática única para saúde, evolução, orçamento, saldos, portfólio, dívidas e gráficos.
+- `5.2` — 2026-11-24 — Define a ação contextual de consulta em cards analíticos e o destaque contido do agrupamento de destino, preservando ações de edição/exclusão e sem usar semântica financeira como decoração.
+- `5.1` — 2026-11-24 — Ajusta a faixa adaptativa para preservar o desktop compacto até `1280px` sem estreitar excessivamente os cards.
+- `5.0` — 2026-11-24 — Define ritmo vertical uniforme e a faixa adaptativa de Saldos, Portfólio e Dívidas, com gráficos finais alinhados ao maior card.
+- `4.9` — 2026-11-24 — Define o flyout de notificações como superfície superior estável e refina suas abas internas com contadores, foco e estados ativos claros.
+- `4.8` — 2026-11-24 — Define ações contextuais alinhadas nos painéis do Cockpit e a composição lado a lado de Saldos e Portfólio em desktop.
+- `4.7` — 2026-11-23 — Define a composição premium do Cockpit com Saúde Financeira compacta, Evolução mensal, Orçamento do mês, saldos conciliados em coluna única e sino único de notificações.
+- `4.6` — 2026-11-23 — Define o modo desktop compacto por largura útil, com sidebar responsiva até `1180px`, cabeçalho flexível e grids preparados para `1280×800` e `1024×768`.
+- `4.5` — 2026-11-23 — Formaliza as três zonas do menu, elimina a scrollbar própria em desktop, compacta a navegação em telas curtas e documenta tooltip, foco e estado ativo no modo recolhido.
+- `4.4` — 2026-11-23 — Define a camada de conteúdo premium com canvas neutro, superfícies graduadas, bordas de baixa ênfase, elevação discreta e hierarquia tipográfica para painéis, listas, formulários e estados.
+- `4.3` — 2026-11-23 — Introduz a direção premium do shell: superfícies mais silenciosas, sidebar com zona de utilidades, tipografia editorial no cabeçalho, estado ativo contido e alertas de menu reduzidos a indicadores secundários.
 - `4.2` — 2026-09-27 — Define adaptação por largura real dos containers, com sidebar e painéis sem overflow em telas ampliadas por zoom.
 - `4.1` — 2026-08-30 — Definidos contratos visuais da fundação v2 para gráficos ApexCharts, Command Palette e listas virtualizadas, preservando tokens, acessibilidade, densidade e semântica financeira.
 - `4.0` — 2026-08-29 — Define marcador e cores não financeiras para comparação de alocação atual versus meta.

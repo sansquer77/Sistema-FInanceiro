@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.40
-atualizado: 2026-11-01
+versao: 16.63
+atualizado: 2026-11-27
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
 ---
@@ -159,6 +159,30 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.63` — 2026-11-27 — [[specs/consultor]] v2.63 e [[adr/0019-inferencia-local-webllm]] v1.6 adicionam Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com resumo de uso e estimativa de memória.
+- `16.62` — 2026-11-27 — [[specs/consultor]] v2.62, [[specs/tendencias-saude-financeira]] v2.35 e [[adr/0019-inferencia-local-webllm]] v1.5 serializam gerações locais entre Tendências e Consultor para evitar perda cruzada do engine WebGPU.
+- `16.61` — 2026-11-27 — [[specs/seguranca-autenticacao]] v1.9 impede o frontend de disparar endpoints privados antes da confirmação de `/api/me`, removendo `401` esperados ao abrir a página sem login.
+- `16.60` — 2026-11-27 — [[specs/consultor]] v2.61 e [[adr/0019-inferencia-local-webllm]] v1.4 tratam `BindingError`/`GPUDeviceLostInfo` como perda da GPU, evitam warning de limpeza incompatível e orientam recarregar o Safari.
+- `16.59` — 2026-11-27 — [[specs/consultor]] v2.60 e [[adr/0019-inferencia-local-webllm]] v1.3 sincronizam a tela de Preferências com preparos locais em segundo plano, cancelam o polling ao sair, forçam nova leitura ao retornar e incluem o source map do WebLLM.
+- `16.58` — 2026-11-27 — [[specs/consultor]] v2.59 e [[adr/0019-inferencia-local-webllm]] v1.2 atualizam o WebLLM para 0.2.89, tornam o engine cancelável/single-flight, encerram falhas do Worker rapidamente, evitam o fallback automático pelo Worker no Safari e usam Qwen3 0.6B como fallback de memória.
+
+- `16.53` — 2026-11-27 — [[specs/Update Server]] v1.6 e [[server]] v1.10 corrigem a cópia de caminho Unicode para o volume Linux Endor montado no macOS, evitando falha `chflags`.
+- `16.54` — 2026-11-27 — [[specs/consultor]] v2.56 remove a referência fixa ao Edge nas mensagens de falha do adaptador WebGPU.
+- `16.55` — 2026-11-27 — [[specs/score-saude-financeira]] v3.9 corrige o alinhamento do botão **Ver análise** no card de Saúde Financeira do Cockpit.
+- `16.56` — 2026-11-27 — [[specs/consultor]] v2.57 corrige os controles do modelo local que permaneciam desabilitados após o engine ficar pronto.
+- `16.57` — 2026-11-27 — [[specs/consultor]] v2.58 encerra preparos locais pendurados após 60 segundos e reabilita os controles do modelo.
+- `16.52` — 2026-11-27 — [[specs/tendencias-saude-financeira]] v2.34 corrige a separação de listas numeradas retornadas pela IA na tela de Tendências.
+- `16.51` — 2026-11-27 — [[specs/Update Server]] v1.5 e [[server]] v1.9 corrigem a sincronização de `docs/distribuição.md` entre a homologação e o volume Endor com normalizações Unicode diferentes.
+- `16.50` — 2026-11-26 — [[specs/consultor]] v2.55 otimiza os prompts dos cards e compacta a série histórica do Score, mantendo a janela de 12 meses abaixo do orçamento local.
+- `16.49` — 2026-11-26 — [[specs/consultor]] v2.54 e [[adr/0021-janela-contexto-local-consultor]] v0.5 compactam o contexto da Análise da Carteira para IA local e remota, preservando agregados e totais omitidos.
+- `16.48` — 2026-11-26 — [[specs/consultor]] v2.53 corrige o contexto do card de Ralos Financeiros, incluindo série da janela, valores de orçamento e proteção contra ranking sem dados.
+- `16.47` — 2026-11-26 — [[specs/consultor]] v2.52 e [[adr/0019-inferencia-local-webllm]] v1.1 priorizam a criação do engine WebLLM na página para contornar falhas do Worker no Edge, mantendo fallback e diagnóstico técnico seguro.
+- `16.46` — 2026-11-26 — [[specs/consultor]] v2.51 e [[adr/0019-inferencia-local-webllm]] v1.0 diferenciam pesos baixados de engine local pronto, verificam o adaptador WebGPU e adicionam timeout/cancelamento do preparo e da inferência.
+- `16.45` — 2026-11-26 — [[specs/consultor]] v2.50 e [[adr/0021-janela-contexto-local-consultor]] v0.4 compactam o payload de vencimentos para IA local e remota, agrupando ativos equivalentes e removendo projeções repetidas.
+- `16.44` — 2026-11-26 — [[specs/consultor]] v2.49 diferencia respostas vazias do provedor e orienta nova tentativa ou troca de modelo.
+- `16.43` — 2026-11-26 — [[specs/consultor]] v2.48 diferencia falhas de cota/limite (`429`) e orienta o usuário sem expor detalhes brutos do provedor.
+- `16.42` — 2026-11-26 — [[specs/consultor]] v2.47 preserva respostas parciais do Consultor, sinaliza seções não identificadas e evita descartar conteúdo válido por falha de formatação.
+- `16.41` — 2026-11-26 — Sincroniza o vault com a versão do app `2.2.0`, registra o polimento visual premium e atualiza a documentação da migração para o schema `20012`; `trends.py` fica registrado como pendência monitorada.
 - `16.40` — 2026-11-01 — [[specs/consultor]] v2.36 e v2.37: prompt local acima da janela de 11.000 caracteres usa a IA remota quando permitida; a chamada remota repete erros transitórios em até 3 tentativas; e o orçamento de saída remoto sobe para piso 2500 / teto 4000 tokens. [[adr/0021-janela-contexto-local-consultor]] v0.3, [[adr/0022-orcamento-tokens-saida-consultor]] e [[arquitetura]] v4.57 registram as decisões.
 - `16.39` — 2026-10-31 — [[specs/consultor]] v2.34 limita o payload do card Melhor Destino enviado ao modelo local e solicita janela de 8192 tokens; [[adr/0021-janela-contexto-local-consultor]] e [[arquitetura]] v4.56 registram a decisão.
 - `16.38` — 2026-10-27 — [[specs/objetivos-financeiros]] v0.24 e [[arquitetura]] v4.54 documentam a identidade persistente dos ativos vinculados a objetivos e a migração de schema `20011`.

@@ -1,10 +1,10 @@
-import { registerTrendsView } from "./trends-view.js?v=182";
-import { registerConsultorView } from "./consultor-view.js?v=183";
-import { registerFinancialHealthView } from "./financial-health-view.js";
+import { registerTrendsView } from "./trends-view.js?v=189";
+import { registerConsultorView } from "./consultor-view.js?v=187";
+import { registerFinancialHealthView } from "./financial-health-view.js?v=2";
 import { bindRovingTablist, syncRovingTabState, transitionView } from "./tab-utils.js";
 import { stateMarkup } from "./dom-utils.js";
 import { renderChart } from "./chart-adapter.js";
-import { createNotificationFlyout } from "./notification-flyout.js";
+import { createNotificationFlyout } from "./notification-flyout.js?v=4";
 
 const COCKPIT_DISCLOSURE_KEY = "sf-cockpit-disclosures-v1";
 
@@ -33,6 +33,7 @@ export function registerCockpitView({
   goToPortfolio,
   onNavigateToTransaction,
   onNavigateToPortfolio,
+  onNavigateToLimits,
   onNotificationAction,
   formatDate,
 }) {
@@ -42,6 +43,9 @@ export function registerCockpitView({
     monthInvestment,
     savingsRate,
     cockpitRoot,
+    cockpitHealthSummary,
+    cockpitTrendSummaryContent,
+    monthlyBudgetSummary,
     cockpitTabs,
     cockpitSummaryPanel,
     cockpitMonthLabel,
@@ -49,7 +53,6 @@ export function registerCockpitView({
     todayCockpitMonthButton,
     nextCockpitMonthButton,
     currencyList,
-    monthlyPlanningList,
     installmentDebtList,
     topExpensesChart,
     cashDistributionChart,
@@ -58,6 +61,10 @@ export function registerCockpitView({
     cockpitVersionAlert,
     cockpitVersionAlertVersion,
     cockpitVersionAlertDismiss,
+    cockpitNegativeBalanceNotice,
+    cockpitNegativeBalanceNoticeTitle,
+    cockpitNegativeBalanceNoticeDescription,
+    cockpitNegativeBalanceNoticeAction,
     cockpitCriticalNotifications,
     cockpitInformationalNotifications,
     cockpitCombinedNotifications,
@@ -84,6 +91,7 @@ export function registerCockpitView({
     trendsPanel,
     trendsContent,
     trendsMeta,
+    trendsTabs,
   } = elements;
   let versionAlertDismissed = false;
   let activeChartBreakdownClose = null;
@@ -97,12 +105,20 @@ export function registerCockpitView({
   const cockpitDisclosures = Array.from(document.querySelectorAll("[data-cockpit-section]"));
 
   const trendsView = registerTrendsView({
-    elements: { trendsPanel, trendsContent, trendsMeta },
+    elements: {
+      trendsPanel,
+      trendsContent,
+      trendsMeta,
+      trendsTabs,
+      cockpitTrendSummaryContent,
+      monthlyBudgetSummary,
+    },
     api,
     formatMoney,
     formatPercent,
     escapeHtml,
     formatMonthLabel: formatMonthLabel || formatMonthShortLabel,
+    formatDate,
   });
 
   const consultorView = registerConsultorView({
@@ -135,6 +151,7 @@ export function registerCockpitView({
   const financialHealthView = registerFinancialHealthView({
     elements: {
       financialHealthContent,
+      financialHealthSummary: cockpitHealthSummary,
     },
     api,
     formatMoney,
@@ -156,9 +173,15 @@ export function registerCockpitView({
     versionAlertDismissed = true;
     renderVersionAlert();
   });
+  cockpitNegativeBalanceNoticeAction?.addEventListener("click", () => {
+    const notification = (notifications.critical || []).find((item) => item.type === "projected_negative_balance");
+    if (notification?.action) onNotificationAction?.(notification.action, notification);
+  });
   cockpitCriticalNotifications?.addEventListener("click", () => openNotifications("critical", cockpitCriticalNotifications));
   cockpitInformationalNotifications?.addEventListener("click", () => openNotifications("informational", cockpitInformationalNotifications));
   cockpitCombinedNotifications?.addEventListener("click", () => openNotifications("critical", cockpitCombinedNotifications));
+  document.querySelector("[data-cockpit-tab-trigger='trends']")?.addEventListener("click", () => setCockpitTab("trends"));
+  document.querySelector("[data-cockpit-tab-trigger='limits']")?.addEventListener("click", () => onNavigateToLimits?.(cockpitMonthValue()));
   initializeCockpitDisclosures();
 
   function initializeCockpitDisclosures() {
@@ -199,12 +222,13 @@ export function registerCockpitView({
     savingsRate.textContent = formatPercent(monthTotals.savings_rate ?? monthTotals.savingsRate);
     renderCurrencyTotals(totals);
     renderCockpitPortfolioByType();
-    renderMonthlyPlanning();
     renderInstallmentDebts();
     renderLimitAlerts();
     renderPortfolioMaturityAlerts();
     renderTopExpensesChart();
     renderTopIncomeChart();
+    trendsView.renderCockpitSummary(cockpitMonthValue());
+    financialHealthView.renderCompactHealth(cockpitMonthValue());
     if (activeCockpitTab() === "health") {
       financialHealthView.renderFinancialHealth(cockpitMonthValue());
     }
@@ -244,6 +268,19 @@ export function registerCockpitView({
     updateNotificationButton(cockpitCombinedNotifications, cockpitCombinedNotificationCount, criticalCount + informationalCount, "notificação financeira", "notificações financeiras");
     cockpitCombinedNotifications?.classList.toggle("has-critical", criticalCount > 0);
     cockpitCombinedNotifications?.classList.toggle("has-informational", criticalCount === 0 && informationalCount > 0);
+    renderNegativeBalanceNotice();
+  }
+
+  function renderNegativeBalanceNotice() {
+    if (!cockpitNegativeBalanceNotice) return;
+    const notification = (notifications.critical || []).find((item) => item.type === "projected_negative_balance");
+    if (!notification) {
+      cockpitNegativeBalanceNotice.hidden = true;
+      return;
+    }
+    if (cockpitNegativeBalanceNoticeTitle) cockpitNegativeBalanceNoticeTitle.textContent = notification.title || "Saldo previsto ficará negativo";
+    if (cockpitNegativeBalanceNoticeDescription) cockpitNegativeBalanceNoticeDescription.textContent = notification.description || "Revise os compromissos previstos desta conta.";
+    cockpitNegativeBalanceNotice.hidden = false;
   }
 
   function updateNotificationButton(button, badge, count, singular, plural) {
@@ -445,6 +482,11 @@ export function registerCockpitView({
     for (const [currency, amounts] of totals.entries()) {
       const section = document.createElement("section");
       section.className = "currency-section";
+      // spec: frontend/frontend-modularizacao v4.40 — critério 4
+      const reconciledTotal = [...amounts.accounts, ...amounts.cards].reduce(
+        (total, item) => total + Number(item.reconciled || 0),
+        0,
+      );
       const accountRows = amounts.accounts.map((account) => currencyTableRow(
         account.name,
         account.type,
@@ -465,16 +507,15 @@ export function registerCockpitView({
         <div class="currency-section-header">
           <div>
             <span>${escapeHtml(currency)}</span>
-            <em>Previsto em ${escapeHtml(monthLabel)}</em>
+            <em>Saldo conciliado · ${escapeHtml(monthLabel)}</em>
           </div>
-          <strong class="${amounts.current < 0 ? "danger-text" : ""}">${formatMoney(amounts.current, currency)}</strong>
+          <strong class="${reconciledTotal < 0 ? "danger-text" : ""}">${formatMoney(reconciledTotal, currency)}</strong>
         </div>
         <div class="currency-table" role="table" aria-label="Saldos em ${escapeHtml(currency)}">
           <div class="currency-table-head" role="row">
-            <span>Conta</span>
+            <span>Conta ou cartão</span>
             <span>Tipo</span>
-            <span>Saldo</span>
-            <span>Conciliado</span>
+            <span>Saldo conciliado</span>
           </div>
           ${accountRows || '<div class="currency-empty-row">Nenhuma conta ativa nesta moeda.</div>'}
           ${cardRows ? `<div class="currency-subgroup">Cartões de crédito</div>${cardRows}` : ""}
@@ -485,100 +526,14 @@ export function registerCockpitView({
   }
 
   function currencyTableRow(name, detail, amount, reconciled, currency, kind = "account") {
-    const amountClass = amount < 0 ? "danger-text" : "";
     const reconciledClass = reconciled < 0 ? "danger-text" : "";
     return `
       <div class="currency-table-row ${kind}" role="row">
         <span><b>${escapeHtml(name)}</b></span>
         <span>${escapeHtml(detail)}</span>
-        <strong class="${amountClass}">${formatMoney(amount, currency)}</strong>
         <strong class="${reconciledClass}">${formatMoney(reconciled || 0, currency)}</strong>
       </div>
     `;
-  }
-
-  function renderMonthlyPlanning() {
-    const monthLabel = formatMonthLabel(cockpitMonthValue());
-    if (state.cockpit?.planning) {
-      monthlyPlanningList.innerHTML = "";
-      monthlyPlanningList.append(
-        planningSectionFromRows(`Receitas recorrentes · ${monthLabel}`, state.cockpit.planning.income || [], "income"),
-        planningSectionFromRows(`Investimentos planejados · ${monthLabel}`, state.cockpit.planning.investment || [], "investment"),
-        planningSectionFromRows(`Despesas recorrentes · ${monthLabel}`, state.cockpit.planning.expense || [], "expense"),
-      );
-      return;
-    }
-    const prefix = cockpitMonthValue();
-    const sections = [
-      [`Receitas recorrentes · ${monthLabel}`, "income", (transaction) => transaction.type === "income" && transaction.series_kind === "recurring"],
-      [`Investimentos planejados · ${monthLabel}`, "investment", (transaction) => isInvestmentTransaction(transaction) && transaction.series_kind !== "single"],
-      [`Despesas recorrentes · ${monthLabel}`, "expense", (transaction) => transaction.type === "expense" && transaction.series_kind === "recurring"],
-    ];
-    monthlyPlanningList.innerHTML = "";
-    for (const [title, kind, predicate] of sections) {
-      monthlyPlanningList.append(planningSection(title, state.transactions.filter((transaction) => (
-        transaction.date.startsWith(prefix) && predicate(transaction)
-      )), kind));
-    }
-  }
-
-  function planningSectionFromRows(title, rows, kind = "neutral") {
-    const section = document.createElement("section");
-    section.className = `planning-section planning-section-${kind}`;
-    const content = planningCurrencyGroups(rows);
-    section.innerHTML = `
-      <div class="planning-section-header">
-        <h3>${title}</h3>
-      </div>
-      ${content}
-    `;
-    return section;
-  }
-
-  function planningSection(title, transactions, kind = "neutral") {
-    const totals = new Map();
-    for (const transaction of transactions) {
-      const currency = transaction.account_currency || transaction.card_currency || "BRL";
-      const label = formatCategoryPath(transaction);
-      const key = `${currency}\u0000${label}`;
-      const row = totals.get(key) || { currency, label, total: 0 };
-      row.total += Number(transaction.amount || 0);
-      totals.set(key, row);
-    }
-    return planningSectionFromRows(title, [...totals.values()], kind);
-  }
-
-  function planningCurrencyGroups(rows) {
-    if (!rows.length) {
-      return stateMarkup("Cadastre lançamentos previstos ou selecione outro mês.", { kind: "empty" });
-    }
-    const currencies = new Map();
-    for (const item of rows) {
-      const currency = item.currency || "BRL";
-      const group = currencies.get(currency) || [];
-      group.push(item);
-      currencies.set(currency, group);
-    }
-    return [...currencies.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([currency, items]) => {
-        const total = items.reduce((sum, item) => sum + Number(item.total || 0), 0);
-        const itemRows = items.map((item) => `
-          <div class="planning-row">
-            <span>${escapeHtml(item.label)}</span>
-            <strong>${formatMoney(item.total, currency)}</strong>
-          </div>
-        `).join("");
-        return `
-          <div class="planning-currency-group">
-            <div class="planning-currency-header">
-              <span>${escapeHtml(currency)}</span>
-              <strong>${formatMoney(total, currency)}</strong>
-            </div>
-            ${itemRows}
-          </div>
-        `;
-      }).join("");
   }
 
   function renderInstallmentDebts() {
@@ -608,7 +563,10 @@ export function registerCockpitView({
       <section class="planning-section">
         <div class="planning-section-header">
           <h3>Parcelas em aberto · estado atual</h3>
-          <strong class="danger-text">${formatDebtTotals(debtTotals)}</strong>
+          <div class="debt-total-block">
+            <strong class="danger-text">${formatDebtTotals(debtTotals)}</strong>
+            ${renderDebtTrend(data.trend_by_currency)}
+          </div>
         </div>
         ${debts.map((row) => `
           <div class="debt-group">
@@ -636,6 +594,24 @@ export function registerCockpitView({
       return formatMoney(0, "BRL");
     }
     return [...totals.entries()].map(([currency, total]) => formatMoney(total, currency)).join(" · ");
+  }
+
+
+  function renderDebtTrend(trends) {
+    const entries = Object.entries(trends || {});
+    if (!entries.length) return "";
+    return `<div class="debt-trend-list" aria-label="Variação do endividamento por moeda">${entries.map(([currency, trend]) => {
+      const direction = trend.direction || "stable";
+      const arrow = direction === "up" ? "↑" : direction === "down" ? "↓" : "↔";
+      const previousMonthLabel = formatMonthShortLabel(trend.previous_month);
+      const label = direction === "up"
+        ? `maior que ${previousMonthLabel}`
+        : direction === "down"
+          ? `menor que ${previousMonthLabel}`
+          : `estável vs. ${previousMonthLabel}`;
+      const amount = direction === "stable" ? "sem alteração" : formatMoney(trend.change, currency);
+      return `<span class="debt-trend debt-trend-${direction}" aria-label="${escapeHtml(`Endividamento ${label}: ${amount}`)}"><span aria-hidden="true">${arrow}</span> ${escapeHtml(amount)} <small>vs. ${escapeHtml(previousMonthLabel)}</small></span>`;
+    }).join("")}</div>`;
   }
 
 
@@ -761,7 +737,7 @@ export function registerCockpitView({
       legend: { show: false },
       stroke: { width: 0 },
       tooltip: { y: { formatter: (value) => formatMoney(value, "BRL") } },
-      plotOptions: { pie: { donut: { size: "72%", labels: { show: false } } } },
+      plotOptions: { pie: { donut: { size: "78%", labels: { show: false } } } },
     });
   }
 
