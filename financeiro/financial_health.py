@@ -387,9 +387,22 @@ def fetch_average_consumption_expenses(conn, user_id: int, month: str, months: i
 
 
 def emergency_reserve_cents_from_positions(positions: list[dict]) -> int:
+    from financeiro.portfolio_calculations import (
+        emergency_reserve_asset_identity,
+        has_emergency_reserve_asset_identity,
+    )
+
+    emergency_keys = {
+        emergency_reserve_asset_identity(position)
+        for position in positions
+        if position.get("emergency_reserve_eligible") and has_emergency_reserve_asset_identity(position)
+    }
     total = 0
     for position in positions:
-        if not position.get("emergency_reserve_eligible"):
+        if not position.get("emergency_reserve_eligible") and (
+            not has_emergency_reserve_asset_identity(position)
+            or emergency_reserve_asset_identity(position) not in emergency_keys
+        ):
             continue
         total += portfolio_position_value_cents(position)
     return total

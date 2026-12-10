@@ -108,6 +108,18 @@ No modo rede, a URL usa o IP local detectado do Mac, por exemplo:
 
 `http://192.168.1.25:8010`
 
+O launcher preenche automaticamente `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS` com esse IP. Se nao houver uma interface de rede elegivel, ele informa o problema e nao inicia silenciosamente uma URL invalida.
+
+### Configurar um servidor Linux central
+
+O script `configurar_mac.sh` e opcional e serve apenas para mapear um dominio de um servidor central no arquivo `hosts` do macOS/Linux. Ele solicita os valores do operador ou pode recebe-los como argumentos:
+
+```bash
+sudo ./configurar_mac.sh 192.168.1.50 financas.exemplo.com 8030
+```
+
+Use o IP, dominio e porta definidos pelo operador da instalacao.
+
 ## Onde ficam os dados
 
 Depois da instalacao, os dados locais ficam em:

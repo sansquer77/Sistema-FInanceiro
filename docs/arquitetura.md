@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 4.68
-atualizado: 2026-11-27
+versao: 4.70
+atualizado: 2026-12-10
 relacionados:
   - "[[requisitos]]"
   - "[[sdd]]"
@@ -19,7 +19,10 @@ tags: [arquitetura, meta]
 # Arquitetura
 
 > [!info] Status
-> **implementado** · versão: `4.68` · área: `meta` · atualizado em 2026-11-27 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]]
+> **implementado** · versão: `4.70` · área: `meta` · atualizado em 2026-12-10 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
+
+- `4.70` — 2026-12-10 — Hosts e origens não locais deixam de ter defaults específicos da instalação; launchers LAN devem fornecer a URL e as allowlists em tempo de execução, com detecção dinâmica no Windows.
+- `4.69` — 2026-12-03 — A Reserva de Emergência propaga a marcação pela identidade lógica do investimento e agrega aportes de Renda Fixa com vencimentos iguais ou diferentes, mantendo a exclusividade com Objetivos.
 
 ## Visão geral
 
@@ -146,7 +149,7 @@ Responsabilidades:
 | `AI_ALLOWED_LOCAL_HOSTS` | CSV opcional de hostnames locais permitidos além da validação de IP (exige `AI_ALLOW_PRIVATE_ENDPOINTS=true`). |
 | `AI_ALLOWED_LOCAL_ENDPOINTS` | CSV opcional de endpoints locais no formato `host:port` ou `ip:port` (exige `AI_ALLOW_PRIVATE_ENDPOINTS=true`). Preferencialmente com porta, para não abrir toda a rede local. |
 
-O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pacotes usa `APP_HOST=0.0.0.0`, detecta o IP local e preenche `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`; esse modo é adequado apenas para redes confiáveis. Quando essa exposição usa HTTP, a inicialização emite um alerta não bloqueante. Acesso remoto deve ficar atrás de reverse-proxy com HTTPS.
+O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. Hosts e origens não locais não possuem defaults específicos de uma instalação: devem ser fornecidos pelo operador em `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`. O modo rede/LAN dos pacotes usa `APP_HOST=0.0.0.0`, detecta o IP local e preenche essas variáveis em tempo de execução; esse modo é adequado apenas para redes confiáveis. Quando essa exposição usa HTTP, a inicialização emite um alerta não bloqueante. Acesso remoto deve ficar atrás de reverse-proxy com HTTPS.
 
 #### Rotas — Autenticação e Perfil
 
@@ -496,7 +499,7 @@ O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento oper
 | `spending_limits` | `spending_limits.py` — Ver [[limites-gastos]]. |
 | `financial_goals` | `financial_goals.py` — definição, estado e premissas de projeção. Ver [[specs/objetivos-financeiros]]. |
 | `financial_goal_movements` | `financial_goals.py` — livro auditável de aportes, retiradas e ajustes manuais. Ver [[specs/objetivos-financeiros]]. |
-| `financial_goal_funding_sources` | `financial_goals.py` — vínculos exclusivos por `asset_key` do ativo consolidado; `source_type/source_id` mantêm a referência canônica legada e o saldo acompanha todos os lotes e movimentos, inclusive aportes posteriores. Ver [[specs/objetivos-financeiros]]. |
+| `financial_goal_funding_sources` | `financial_goals.py` — vínculos exclusivos por `asset_key` do ativo consolidado; `source_type/source_id` mantêm a referência canônica legada e o saldo acompanha todos os lotes e movimentos, inclusive aportes posteriores. A Reserva de Emergência usa adicionalmente a identidade lógica do investimento, sem separar aportes de Renda Fixa por vencimento. Ver [[specs/objetivos-financeiros]]. |
 | `loans` | `loans.py` — contratos, sistema Price/SAC, indexador, principal informado/data-base, taxa remuneratória e compromisso nominal; cálculos separados por moeda. Ver [[specs/emprestimos-quitacao]]. |
 | `loan_payment_links` | `loans.py` — referências aos lançamentos existentes e estado de reconhecimento após conciliação; não cria movimentos financeiros duplicados. Ver [[specs/emprestimos-quitacao]]. |
 | `revolving_loans` | `revolving_loans.py` — saldos, taxas, data-base, modalidade, status e referência ao residual existente de cartão. Ver [[specs/emprestimos-quitacao]]. |

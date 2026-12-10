@@ -23,7 +23,12 @@ from financeiro.financial_goals import (
     unlink_goal_funding_source,
     update_financial_goal,
 )
-from financeiro.portfolio import PortfolioError, _apply_goal_links, update_opening_position
+from financeiro.portfolio import (
+    PortfolioError,
+    _apply_goal_links,
+    apply_emergency_reserve_eligibility,
+    update_opening_position,
+)
 from financeiro.transactions import create_transaction
 
 
@@ -144,6 +149,47 @@ class FinancialGoalsTest(unittest.TestCase):
         self.assertEqual(summary["total_brl"], "5000.00")
         self.assertEqual(len(summary["components"]), 1)
         self.assertEqual(summary["components"][0]["asset_name"], "Poupanca")
+
+    def test_emergency_reserve_includes_same_investment_with_new_maturity(self) -> None:
+        base = {
+            "account_id": 7,
+            "currency": "BRL",
+            "asset_type": "fixed_income",
+            "asset_identifier": "COFRINHO_BANCO",
+            "asset_name": "Cofrinho Banco",
+            "cnpj": "",
+            "fixed_income_indexer": "CDI",
+            "current_value_cents": 0,
+            "current_value_brl_cents": 0,
+            "emergency_reserve_eligible": False,
+        }
+        positions = [
+            {
+                **base,
+                "fixed_income_maturity_date": "2027-01-01",
+                "current_value_cents": 100_000,
+                "current_value_brl_cents": 100_000,
+                "emergency_reserve_eligible": True,
+            },
+            {**base, "fixed_income_maturity_date": "2027-01-01", "current_value_cents": 50_000, "current_value_brl_cents": 50_000},
+            {**base, "fixed_income_maturity_date": "2027-02-01", "current_value_cents": 75_000, "current_value_brl_cents": 75_000},
+            {
+                **base,
+                "asset_identifier": "OUTRO_COF",
+                "asset_name": "Outro Cofrinho",
+                "fixed_income_maturity_date": "2027-02-01",
+                "current_value_cents": 900_000,
+                "current_value_brl_cents": 900_000,
+            },
+        ]
+
+        apply_emergency_reserve_eligibility(positions)
+        summary = emergency_reserve_summary(self.user["id"], positions=positions)
+
+        self.assertEqual(summary["total_brl"], "2250.00")
+        self.assertEqual(len(summary["components"]), 3)
+        self.assertTrue(all(position["emergency_reserve_eligible"] for position in positions[:3]))
+        self.assertFalse(positions[3]["emergency_reserve_eligible"])
 
     def test_projection_compares_conservative_and_yield_scenarios(self) -> None:
         goal = create_financial_goal(self.user["id"], {

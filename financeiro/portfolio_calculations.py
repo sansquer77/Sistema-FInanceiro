@@ -89,6 +89,29 @@ def normalize_indexer(value: object) -> str:
     return str(value or "").strip().upper().replace("Í", "I")
 
 
+def emergency_reserve_asset_identity(source: dict) -> tuple:
+    """Return the logical investment identity used by the emergency reserve."""
+    asset_type = effective_asset_type(source.get("asset_type"), source.get("asset_identifier"))
+    fixed_income = asset_type == "fixed_income"
+    return (
+        int(source.get("account_id") or 0),
+        str(source.get("currency") or source.get("account_currency") or "BRL").strip().upper(),
+        asset_type,
+        normalize_asset_identifier(source.get("asset_identifier"), asset_type),
+        str(source.get("asset_name") or source.get("asset_identifier") or "").strip().casefold(),
+        "".join(char for char in str(source.get("cnpj") or "") if char.isdigit()),
+        normalize_indexer(source.get("fixed_income_indexer")) if fixed_income else "",
+    )
+
+
+def has_emergency_reserve_asset_identity(source: dict) -> bool:
+    return bool(
+        str(source.get("asset_identifier") or "").strip()
+        or str(source.get("asset_name") or "").strip()
+        or "".join(char for char in str(source.get("cnpj") or "") if char.isdigit())
+    )
+
+
 def micros_to_decimal(micros: int) -> Decimal:
     return Decimal(int(micros or 0)) / MICRO_SCALE
 

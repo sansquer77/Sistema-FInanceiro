@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.63
-atualizado: 2026-11-27
+versao: 16.64
+atualizado: 2026-12-10
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
 ---
@@ -159,6 +159,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.64` — 2026-12-10 — [[specs/sobre-app]] v1.15 registra a versão do produto `2.2.1` (PATCH), consolidando as correções de configuração e acesso em rede, especialmente no launcher Windows.
 - `16.63` — 2026-11-27 — [[specs/consultor]] v2.63 e [[adr/0019-inferencia-local-webllm]] v1.6 adicionam Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com resumo de uso e estimativa de memória.
 - `16.62` — 2026-11-27 — [[specs/consultor]] v2.62, [[specs/tendencias-saude-financeira]] v2.35 e [[adr/0019-inferencia-local-webllm]] v1.5 serializam gerações locais entre Tendências e Consultor para evitar perda cruzada do engine WebGPU.
 - `16.61` — 2026-11-27 — [[specs/seguranca-autenticacao]] v1.9 impede o frontend de disparar endpoints privados antes da confirmação de `/api/me`, removendo `401` esperados ao abrir a página sem login.

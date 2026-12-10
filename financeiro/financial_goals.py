@@ -10,6 +10,7 @@ from financeiro.accounts import cents_to_money, empty_to_none, money_to_cents
 from financeiro.categories import normalize_item_id
 from financeiro.database import begin_immediate, get_connection, row_to_dict
 from financeiro.operation_logs import create_operation_log_with_conn
+from financeiro import portfolio_calculations as calculations
 from financeiro.portfolio_calculations import effective_asset_type, normalize_asset_identifier, normalize_indexer
 
 
@@ -281,13 +282,24 @@ def available_funding_sources(user_id: int) -> list[dict]:
     from financeiro.portfolio import current_portfolio_positions
 
     assets: dict[str, dict] = {}
-    for position in current_portfolio_positions(user_id, force_refresh=False):
+    positions = current_portfolio_positions(user_id, force_refresh=False)
+    emergency_keys = {
+        _emergency_reserve_asset_key(position)
+        for position in positions
+        if position.get("emergency_reserve_eligible")
+        and calculations.has_emergency_reserve_asset_identity(position)
+    }
+    for position in positions:
         key = investment_asset_key(position)
         asset = assets.setdefault(key, {"position": position, "sources": set(), "blocked": False, "value_cents": 0})
         asset["value_cents"] += int(position.get("current_value_brl_cents") or 0)
-        asset["blocked"] |= bool(position.get("emergency_reserve_eligible") or position.get("goal_linked"))
+        asset["blocked"] |= bool(
+            position.get("emergency_reserve_eligible")
+            or _emergency_reserve_asset_key(position) in emergency_keys
+            or position.get("goal_linked")
+        )
         for source in position.get("sources") or []:
-            asset["blocked"] |= bool(source.get("emergency_reserve_eligible") or source.get("goal_linked"))
+            asset["blocked"] |= bool(source.get("goal_linked"))
             if source.get("source_type") in {"opening", "operation"} and source.get("source_id"):
                 asset["sources"].add((source["source_type"], int(source["source_id"])))
     options = []
@@ -326,7 +338,11 @@ def link_goal_funding_source(user_id: int, goal_id: object, data: dict) -> dict:
         if not members:
             raise FinancialGoalError("Investimento nao encontrado na carteira.", HTTPStatus.NOT_FOUND)
         # spec: objetivos-financeiros v0.24 — critérios 29 a 32
-        if any(member.get("emergency_reserve_eligible") for member in members):
+        if any(
+            member.get("emergency_reserve_eligible")
+            and _emergency_reserve_asset_key(member) == _emergency_reserve_asset_key(source)
+            for member in _all_investment_sources(conn, user_id)
+        ):
             raise FinancialGoalError(
                 "Este investimento compoe a Reserva de Emergencia e nao pode financiar outro objetivo."
             )
@@ -380,6 +396,7 @@ def ensure_not_linked_to_financial_goal(conn, user_id: int, source_type: str, so
     # spec: objetivos-financeiros v0.24 — critérios 31 e 32
     source = fetch_funding_source(conn, user_id, source_type, source_id)
     identity = investment_asset_identity(source)
+    emergency_identity = _emergency_reserve_asset_key(source)
     rows = conn.execute(
         """
         SELECT sources.source_type, sources.source_id, goals.name
@@ -393,7 +410,7 @@ def ensure_not_linked_to_financial_goal(conn, user_id: int, source_type: str, so
     ).fetchall()
     for row in rows:
         linked = fetch_funding_source(conn, user_id, row["source_type"], row["source_id"])
-        if investment_asset_identity(linked) != identity:
+        if investment_asset_identity(linked) != identity and _emergency_reserve_asset_key(linked) != emergency_identity:
             continue
         raise FinancialGoalError(
             f'Este investimento esta vinculado ao objetivo "{row["name"]}" e nao pode compor a Reserva de Emergencia.'
@@ -408,8 +425,17 @@ def emergency_reserve_summary(user_id: int, positions: list[dict] | None = None)
     components = []
     total_brl_cents = 0
     portfolios = {}
+    emergency_keys = {
+        _emergency_reserve_asset_key(position)
+        for position in positions
+        if position.get("emergency_reserve_eligible")
+        and calculations.has_emergency_reserve_asset_identity(position)
+    }
     for position in positions:
-        if not position.get("emergency_reserve_eligible"):
+        if not position.get("emergency_reserve_eligible") and (
+            not calculations.has_emergency_reserve_asset_identity(position)
+            or _emergency_reserve_asset_key(position) not in emergency_keys
+        ):
             continue
         value_brl_cents = int(position.get("current_value_brl_cents") or 0)
         total_brl_cents += value_brl_cents
@@ -614,7 +640,11 @@ def investment_asset_key(source: dict) -> str:
     return json.dumps(investment_asset_identity(source), ensure_ascii=False, separators=(",", ":"))
 
 
-def matching_investment_sources(conn, user_id: int, identity: tuple) -> list[dict]:
+def _emergency_reserve_asset_key(source: dict) -> tuple:
+    return calculations.emergency_reserve_asset_identity(source)
+
+
+def _all_investment_sources(conn, user_id: int) -> list[dict]:
     rows = conn.execute(
         """
         SELECT * FROM (
@@ -641,10 +671,11 @@ def matching_investment_sources(conn, user_id: int, identity: tuple) -> list[dic
         """,
         (user_id, user_id),
     ).fetchall()
-    return [
-        item for row in rows
-        if investment_asset_identity(item := row_to_dict(row)) == identity
-    ]
+    return [row_to_dict(row) for row in rows]
+
+
+def matching_investment_sources(conn, user_id: int, identity: tuple) -> list[dict]:
+    return [item for item in _all_investment_sources(conn, user_id) if investment_asset_identity(item) == identity]
 
 
 def ensure_goal_owner(conn, user_id: int, goal_id: int) -> None:

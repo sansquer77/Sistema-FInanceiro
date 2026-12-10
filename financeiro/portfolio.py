@@ -901,7 +901,31 @@ def build_unquoted_portfolio_positions(inputs: dict) -> list[dict]:
     closed_positions = [format_closed_position(row_to_dict(row)) for row in inputs["closed"]]
     rows = [portfolio_row_with_redemptions(row_to_dict(row), redemption_totals) for row in [*inputs["operations"], *inputs["openings"]]]
     rows = filter_closed_portfolio_rows(rows, closed_positions)
-    return build_positions(sorted(rows, key=lambda row: (row["date"], row["id"])))
+    positions = build_positions(sorted(rows, key=lambda row: (row["date"], row["id"])))
+    apply_emergency_reserve_eligibility(positions)
+    return positions
+
+
+def apply_emergency_reserve_eligibility(positions: list[dict]) -> None:
+    # spec: objetivos-financeiros v0.26 — critério 60
+    # A marcação do Portfólio representa o investimento inteiro; aportes com
+    # outro vencimento continuam compondo a mesma Reserva quando a identidade
+    # lógica do investimento permanece compatível.
+    eligible_keys = {
+        calculations.emergency_reserve_asset_identity(position)
+        for position in positions
+        if position.get("emergency_reserve_eligible")
+        and calculations.has_emergency_reserve_asset_identity(position)
+    }
+    for position in positions:
+        if (
+            not position.get("emergency_reserve_eligible")
+            and not calculations.has_emergency_reserve_asset_identity(position)
+        ) or calculations.emergency_reserve_asset_identity(position) not in eligible_keys:
+            continue
+        position["emergency_reserve_eligible"] = True
+        for source in position.get("sources") or []:
+            source["emergency_reserve_eligible"] = True
 
 
 def assert_portfolio_inputs_unchanged(conn, user_id: int, inputs: dict) -> None:

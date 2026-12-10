@@ -42,7 +42,7 @@ Use este modo quando outros computadores ou celulares da mesma rede Wi-Fi/LAN pr
 
 1. Instale normalmente.
 2. Abra o atalho `Sistema Financeiro Rede` criado na Area de Trabalho.
-3. O app detectara o IP local do Windows e abrira uma URL parecida com:
+3. O app detectara um IPv4 ativo do Windows e abrira uma URL parecida com:
 
    `http://192.168.1.25:8010`
 
@@ -50,7 +50,7 @@ Use este modo quando outros computadores ou celulares da mesma rede Wi-Fi/LAN pr
 
 Observacoes:
 
-- O Windows pode pedir permissao de firewall para permitir conexoes de entrada do Sistema Financeiro.
+- O Windows pode pedir permissao de firewall para permitir conexoes de entrada do Sistema Financeiro. Se o aviso nao aparecer, crie uma regra de entrada TCP para a porta `8010`, limitada ao perfil/rede confiavel.
 - Todos os dispositivos precisam estar na mesma rede.
 - Use este modo apenas em rede confiavel. Para acesso fora da rede local, prefira reverse-proxy com HTTPS.
 
@@ -85,6 +85,18 @@ Se outro processo estiver usando a porta `8010`, encerre esse processo antes de 
 No modo rede, a URL usa o IP local detectado do Windows, por exemplo:
 
 `http://192.168.1.25:8010`
+
+O launcher tambem preenche automaticamente `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS` com esse IP. Se nao houver uma interface IPv4 ativa com gateway padrao, ele informa o problema e nao inicia o modo LAN.
+
+### Configurar um servidor Linux central
+
+O script `configurar_windows.ps1` e opcional e serve apenas para mapear um dominio de um servidor central no arquivo `hosts` do Windows. Ele nao usa um IP predefinido. Execute como Administrador e informe os valores solicitados, ou forneca-os explicitamente:
+
+```powershell
+.\configurar_windows.ps1 -Ip 192.168.1.50 -Domain financas.exemplo.com -Port 8030
+```
+
+Use o IP, dominio e porta definidos pelo operador da instalacao.
 
 ## Onde ficam os dados
 
