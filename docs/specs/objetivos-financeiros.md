@@ -2,8 +2,8 @@
 tipo: spec
 area: objetivos-financeiros
 status: implementado
-versao: 0.25
-atualizado: 2026-10-28
+versao: 0.26
+atualizado: 2026-12-03
 relacionados:
   - "[[limites-gastos]]"
   - "[[investimentos-portfolio]]"
@@ -18,7 +18,7 @@ aliases: ["Objetivos Financeiros", "Fundos de Provisão", "Cofrinhos"]
 # Objetivos Financeiros e Fundos de Provisão
 
 > [!info] Status
-> **implementado** · versão: `0.25` · área: `objetivos-financeiros` · atualizado em 2026-10-28 · relacionados: [[limites-gastos]], [[investimentos-portfolio]], [[score-saude-financeira]], [[cockpit-calendario]], [[historico-operacoes]]
+> **implementado** · versão: `0.26` · área: `objetivos-financeiros` · atualizado em 2026-12-03 · relacionados: [[limites-gastos]], [[investimentos-portfolio]], [[score-saude-financeira]], [[cockpit-calendario]], [[historico-operacoes]]
 
 ## Problema
 
@@ -83,7 +83,7 @@ Usuário autenticado localmente que deseja formar reserva de emergência, guarda
 
 ### Reserva de Emergência
 
-O resumo reutiliza as posições e aportes de Poupança/Renda Fixa já marcados com `emergency_reserve_eligible` no Portfólio. Para cada componente, apresenta ativo, tipo, carteira/conta, moeda, valor atual na moeda de origem, valor normalizado em BRL, liquidez ou vencimento disponível e fonte da cotação.
+O resumo reutiliza as posições e aportes de investimentos já marcados com `emergency_reserve_eligible` no Portfólio. Para cada componente, apresenta ativo, tipo, carteira/conta, moeda, valor atual na moeda de origem, valor normalizado em BRL, liquidez ou vencimento disponível e fonte da cotação. A marcação representa o investimento lógico inteiro: aportes compatíveis continuam elegíveis; em Renda Fixa, isso inclui aportes com a mesma ou uma nova data de vencimento.
 
 Um vínculo de cobertura representa o ativo financeiro inteiro na carteira selecionada, não um lote ou lançamento isolado. O app consolida compras/aportes e posições iniciais que compartilham a identidade do ativo (conta/carteira, moeda, tipo, identificador, nome e, para renda fixa, indexador e vencimento) e acompanha o valor atual consolidado. A identidade inclui o vencimento para distinguir títulos diferentes, mas não inclui a taxa de compra, pois aportes do mesmo título podem ter taxas distintas.
 
@@ -131,7 +131,8 @@ Um vínculo de cobertura representa o ativo financeiro inteiro na carteira selec
 ### Reserva de Emergência e exclusividade
 
 - A aba Objetivos exibe um resumo da Reserva de Emergência antes da lista de objetivos, contendo valor total em BRL e detalhamento dos investimentos componentes.
-- A composição da Reserva de Emergência continua sendo definida exclusivamente pelas marcações explícitas do Portfólio; nenhum objetivo entra nela automaticamente.
+- A composição da Reserva de Emergência continua sendo definida exclusivamente pelas marcações explícitas do Portfólio; nenhum objetivo entra nela automaticamente. Uma marcação explicita o investimento lógico inteiro, e não apenas o aporte que recebeu a marcação.
+- Para a Reserva de Emergência, aportes compartilham o mesmo investimento quando preservam carteira, moeda, tipo, identificador, nome e CNPJ; em Renda Fixa, o indexador também precisa ser compatível, mas a data de vencimento pode variar sem excluir o aporte do total.
 - Um ativo com qualquer componente marcado como Reserva de Emergência não pode ser vinculado nem contabilizado como origem de outro objetivo.
 - Uma origem vinculada a um objetivo não pode ser posteriormente marcada como Reserva de Emergência enquanto o vínculo estiver ativo.
 - Uma mesma origem não pode cobrir simultaneamente dois objetivos ativos; o usuário deve desvinculá-la ou encerrar o objetivo anterior.
@@ -243,6 +244,7 @@ As tabelas devem ser criadas pela migração incremental idempotente do schema v
 57. Dado um objetivo sem prazo, pausado, concluído ou vencido, quando o status é calculado, então preserva respectivamente os estados `on_track`, `paused`, `completed` ou `overdue` conforme suas condições prioritárias.
 58. Dado um investimento vinculado a um objetivo, quando um novo aporte do mesmo ativo é registrado depois do vínculo, então seu valor continua compondo a cobertura, todos os componentes permanecem marcados no Portfólio e o ativo não fica disponível para outro vínculo.
 59. Dado um investimento com vários aportes, quando a lista de origens para vincular a um objetivo é aberta, então o ativo aparece uma única vez com o valor atual consolidado em BRL, calculado pelo núcleo Python, e não um item por aporte.
+60. Dado um investimento com um aporte marcado como Reserva de Emergência, quando a Reserva é calculada, então todos os aportes compatíveis do mesmo investimento entram no total; em Renda Fixa, isso inclui aportes de mesma data e de novas datas de vencimento, sem incluir ativos com identificador lógico diferente.
 
 ## Pendências
 
@@ -288,9 +290,11 @@ Não há pendências abertas para o MVP aprovado. A possibilidade futura de divi
 - [x] Passo 25 — Comparar o aporte mensal necessário na data atual com o plano mensal original e derivar `on_track`, `attention` ou `late`, preservando estados prioritários e excluindo rendimento estimado. Fecha: critérios 54 a 57.
 - [x] Passo 26 — Persistir a identidade consolidada do ativo nos vínculos, aplicar exclusividade e marcação a novos aportes, e manter a seleção de cobertura coerente com o ativo inteiro. Fecha: critério 58.
 - [x] Passo 27 — Montar as origens disponíveis para vínculo no núcleo Python (`available_funding_sources`, rota `/api/financial-goals/funding-options`), eliminando a reconstrução de identidade no navegador. Fecha: critério 59.
+- [x] Passo 28 — Propagar a marcação de Reserva de Emergência pela identidade lógica do investimento e cobrir aportes de Renda Fixa com vencimentos iguais ou diferentes, preservando a exclusividade com Objetivos. Fecha: critério 60.
 
 ## Changelog
 
+- `0.26` — 2026-12-03 — A Reserva de Emergência passa a considerar todos os aportes compatíveis do mesmo investimento, inclusive Renda Fixa com novas datas de vencimento, e evita dupla contagem com Objetivos.
 - `0.25` — 2026-10-28 — A lista de origens para vincular passa a ser montada pelo núcleo Python, com um item por investimento consolidado e valor atual agregado.
 - `0.24` — 2026-10-27 — Persiste a identidade consolidada do investimento no vínculo para manter cobertura, exclusividade e marcação após novos aportes.
 - `0.23` — 2026-10-18 — Implementa o status de ritmo pela comparação entre o aporte mensal necessário hoje e o aporte planejado no início, com faixa de atenção de até 20%.

@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: servidor
 status: implementado
-versao: 1.10
-atualizado: 2026-11-27
+versao: 1.11
+atualizado: 2026-12-10
 relacionados:
   - "[[sdd]]"
   - "[[arquitetura]]"
@@ -17,9 +17,9 @@ aliases: ["Servidor", "Server Setup", "Configuração do Servidor"]
 # Configuração do Servidor
 
 > [!info] Status
-> **implementado** · área: `servidor` · atualizado em 2026-11-27 · relacionados: [[sdd]], [[arquitetura]], [[distribuição]], [[specs/Update Server]], [[specs/seguranca-autenticacao]], [[adr/0019-inferencia-local-webllm]]
+> **implementado** · versão: `1.11` · área: `servidor` · atualizado em 2026-12-10 · relacionados: [[sdd]], [[arquitetura]], [[distribuição]], [[specs/Update Server]], [[specs/seguranca-autenticacao]], [[adr/0019-inferencia-local-webllm]]
 
-Este documento descreve como instalar, configurar e manter o Sistema Financeiro rodando em um servidor Linux dedicado (`192.168.1.212`), acessível por `https://sistema-financeiro.net:8030`. Cobre variáveis de ambiente, systemd, Nginx com HTTPS, certificado SSL, configuração dos clientes e o processo `deploysf`.
+Este documento descreve como instalar, configurar e manter o Sistema Financeiro rodando em um servidor Linux dedicado. Os exemplos de IP, domínio e acesso SSH abaixo são específicos da instalação do mantenedor; o guia distribuível genérico é `Sistema Financeiro - Distribuicao/INSTRUCOES-SERVIDOR.md`. Cobre variáveis de ambiente, systemd, Nginx com HTTPS, certificado SSL, configuração dos clientes e o processo `deploysf`.
 
 Para o procedimento de atualização de versão em produção (backup, troca de código, rollback), veja [[specs/Update Server]].
 
@@ -412,7 +412,7 @@ O pacote macOS inclui um script pronto:
 
 ```bash
 chmod +x configurar_mac.sh
-sudo ./configurar_mac.sh
+sudo ./configurar_mac.sh IP_DO_SERVIDOR DOMINIO_DO_SERVIDOR 8030
 ```
 
 Manualmente:
@@ -425,9 +425,9 @@ echo "192.168.1.212 sistema-financeiro.net" | sudo tee -a /etc/hosts
 
 O pacote Windows inclui `configurar_windows.ps1`:
 
-1. Clique com o botão direito em `configurar_windows.ps1`.
-2. Escolha **Executar com o PowerShell**.
-3. Confirme a execução como Administrador.
+1. Abra o PowerShell como Administrador.
+2. Execute `.\configurar_windows.ps1 -Ip IP_DO_SERVIDOR -Domain DOMINIO_DO_SERVIDOR -Port 8030`.
+3. Ou execute o script sem argumentos e informe os valores solicitados.
 
 Após configurado, acessar de qualquer dispositivo:
 
@@ -744,6 +744,7 @@ openssl x509 -in /etc/ssl/certs/sistema-financeiro.crt -noout -dates
 
 ## Changelog
 
+- `1.11` — 2026-12-10 — Distingue a documentação operacional específica do mantenedor do guia genérico distribuível e atualiza os scripts de clientes para receber IP, domínio e porta do operador.
 - `1.10` — 2026-11-27 — Registra que o Endor Linux é acessado por volume montado no macOS e remove a preservação de flags na cópia especial de `docs/distribuição.md`.
 - `1.9` — 2026-11-27 — Documenta o tratamento de `docs/distribuição.md` fora do `openrsync` para evitar renomeações recorrentes por normalização Unicode no Endor.
 - `1.8` — 2026-10-10 — Documenta a preservação de `wasm-unsafe-eval` na CSP para que o WebLLM compile no navegador sem liberar `unsafe-eval` JavaScript.

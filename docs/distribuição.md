@@ -2,8 +2,8 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.10
-atualizado: 2026-11-17
+versao: 2.11
+atualizado: 2026-12-10
 relacionados:
   - "[[sdd]]"
   - "[[templates/spec-template|Template de spec]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.10` · área: `distribuicao` · atualizado em 2026-11-17 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]]
+> **implementado** · versão: `2.11` · área: `distribuicao` · atualizado em 2026-12-10 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -97,12 +97,14 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - O instalador Windows deve manter os dados locais fora do pacote e nao deve copiar dados de desenvolvimento.
 - Builds PyInstaller devem ser gerados no sistema operacional alvo; o build Windows deve ser feito em Windows, nao em macOS.
 - A URL padrao do app distribuido deve ser `http://sistema-financeiro.localhost:8010` quando suportada pela plataforma.
-- O backend deve aceitar `http://sistema-financeiro.localhost:8010` e `https://sistema-financeiro.net:8030`.
-- A configuracao do servidor Linux deve usar `APP_URL=https://sistema-financeiro.net:8030`, backend interno em `127.0.0.1:8010` e nginx em `8030 ssl`.
-- Hosts/origens permitidos do servidor devem cobrir dominio e IP: `sistema-financeiro.net`, `sistema-financeiro.net:8030`, `192.168.1.212`, `192.168.1.212:8030`, e origens HTTP/HTTPS correspondentes.
+- O backend deve aceitar o modo local por padrao e hosts/origens nao locais somente quando definidos explicitamente em `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`.
+- A configuracao do servidor Linux deve definir uma `APP_URL` publica do operador, backend interno em `127.0.0.1:8010` e nginx com HTTPS.
+- Nenhum IP, dominio, volume, usuario SSH ou alias da instalacao do mantenedor pode ficar em defaults do backend, launchers ou scripts de cliente distribuiveis.
 - A porta padrao deve ser `8010`; conflito de porta deve ser tratado como orientacao operacional no README de instalacao de cada plataforma.
 - O modo local deve manter `APP_HOST=127.0.0.1`.
 - O modo rede deve usar `APP_HOST=0.0.0.0`, detectar o IP local da maquina e preencher `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`.
+- O launcher Windows deve usar a variavel detectada depois da execucao do comando de descoberta (sem expansao antecipada do `cmd.exe`), preferir uma interface IPv4 ativa com gateway padrao e falhar com mensagem clara quando nao houver IP elegivel.
+- Os scripts `configurar_windows.ps1` e `configurar_mac.sh` devem receber ou solicitar IP, dominio e porta do servidor do operador; nao podem conter valores de uma instalacao especifica.
 - `APP_ALLOWED_HOSTS` aceita lista CSV; entradas sem porta tambem aceitam a porta configurada em `APP_PORT`.
 - `APP_ALLOWED_ORIGINS` aceita lista CSV; entradas sem esquema assumem `http://` e entradas sem porta assumem `APP_PORT`.
 - O modo rede deve ser documentado como apropriado apenas para redes confiaveis; acesso remoto deve usar reverse-proxy com HTTPS.
@@ -118,6 +120,14 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 ## API e dados
 
 Nao ha rotas de API nem tabelas novas para distribuicao.
+
+## Plano de implementação
+
+- [x] Remover defaults de hosts/origens específicos da instalação e manter somente o modo local no backend.
+- [x] Corrigir o launcher Windows para detectar e propagar o IP local sem expansão antecipada, incluindo erro explícito sem interface elegível.
+- [x] Parametrizar os scripts de configuração de `hosts` para Windows e macOS/Linux.
+- [x] Atualizar a documentação de distribuição, servidor e ajuda interna para separar LAN local de servidor central.
+- [x] Adicionar testes estáticos e de configuração para impedir regressões de IP fixo e URL LAN inválida.
 
 Arquivos e diretorios afetados:
 
@@ -150,11 +160,13 @@ Arquivos e diretorios afetados:
 - Dado o launcher Windows local, quando inspecionado, entao ele executa `SistemaFinanceiro.exe` e nao `python app.py`.
 - Dado qualquer pacote gerado, quando o usuario abrir o README de instalacao na raiz da plataforma, entao encontra secoes separadas para execucao local e execucao em rede.
 - Dado qualquer pacote gerado, quando inspecionado, entao nao existe `Aplicativo/README.md` de desenvolvimento.
-- Dado o pacote macOS instalado, quando o usuario executa `Abrir Sistema Financeiro na Rede.command`, entao o app sobe em `0.0.0.0`, mostra uma URL com IP local e permite acesso de outros dispositivos da mesma rede.
-- Dado o pacote Windows instalado, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o app sobe em `0.0.0.0`, abre uma URL com IP local e permite acesso de outros dispositivos da mesma rede.
-- Dado um cliente macOS/Linux, quando `configurar_mac.sh` e executado, entao `192.168.1.212 sistema-financeiro.net` fica presente em `/etc/hosts`.
-- Dado um cliente Windows, quando `configurar_windows.ps1` e executado como Administrador, entao `192.168.1.212 sistema-financeiro.net` fica presente no arquivo `hosts` do Windows.
-- Dado o servidor Linux configurado conforme `README-deploy.md`, quando acessado via `https://sistema-financeiro.net:8030`, entao as validacoes de Host e Origin aceitam a requisicao.
+- Dado o pacote macOS instalado, quando o usuario executa `Abrir Sistema Financeiro na Rede.command`, entao o app sobe em `0.0.0.0`, mostra uma URL com o IP local detectado e permite acesso de outros dispositivos da mesma rede.
+- Dado o pacote Windows instalado, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o launcher seleciona um IPv4 ativo, propaga a mesma URL para `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`, sobe em `0.0.0.0` e permite acesso de outros dispositivos da mesma rede.
+- Dado um Windows sem IPv4 elegivel para LAN, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o launcher informa o problema e nao inicia silenciosamente um servidor local com URL de rede invalida.
+- Dado um cliente macOS/Linux, quando `configurar_mac.sh` e executado com IP, dominio e porta fornecidos pelo operador, entao essa combinacao fica presente em `/etc/hosts`.
+- Dado um cliente Windows, quando `configurar_windows.ps1` e executado como Administrador com IP, dominio e porta fornecidos pelo operador, entao essa combinacao fica presente no arquivo `hosts` do Windows.
+- Dado o backend sem `APP_URL`, `APP_ALLOWED_HOSTS` ou `APP_ALLOWED_ORIGINS`, quando ele inicia, entao somente hosts/origens locais padrao sao aceitos.
+- Dado o servidor Linux configurado com `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS` do operador, quando acessado pela URL publica configurada, entao as validacoes de Host e Origin aceitam a requisicao.
 - Dado o zip final de cada plataforma, quando `zip -T` for executado, entao a integridade do arquivo e confirmada.
 - Dado um pacote gerado por workflow oficial, quando o artifact e o asset da Release forem publicados, entao ambos usam o nome `SO - X.Y.Z.zip`, com `X.Y.Z` igual a `APP_VERSION`.
 - Dado a Landing Page consumindo os downloads oficiais, quando consulta a GitHub Release da versao atual, entao encontra assets separados para macOS, Windows e Linux Ubuntu.
@@ -176,6 +188,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.11` — 2026-12-10 — Remove IP/domínio específicos dos defaults e scripts distribuíveis; corrige o launcher Windows com detecção de IPv4 ativo, propagação das allowlists e erro explícito sem rede; atualiza a documentação e adiciona testes de configuração.
 - `2.10` — 2026-11-17 — Templates Windows restaurados no repositório após remoção acidental da pasta versionada; diagnósticos do workflow confirmam staging do runtime já criado pela etapa de empacotamento.
 - `2.9` — 2026-11-17 — Templates macOS restaurados no repositório e workflow garante a criação da pasta de staging `MacOS/Aplicativo` antes de copiar o runtime PyInstaller.
 - `2.8` — 2026-09-06 — Criado guia genérico de servidor Linux, compartilhado pelos pacotes macOS, Windows e Linux, com instalação e atualização administráveis a partir dos três sistemas sem expor a infraestrutura pessoal.
@@ -204,3 +217,5 @@ Arquivos e diretorios afetados:
 - [[templates/spec-template|Template de spec]]
 - [[arquitetura]]
 - [[requisitos]]
+- [[specs/instrucoes-app]]
+- [[specs/seguranca-autenticacao]]

@@ -2,8 +2,8 @@
 tipo: spec
 area: usuario
 status: implementado
-versao: 1.27
-atualizado: 2026-09-27
+versao: 1.28
+atualizado: 2026-12-10
 relacionados:
   - "[[sobre-app]]"
   - "[[lancamentos]]"
@@ -21,7 +21,7 @@ aliases: ["Instruções do App", "Central de Ajuda Local"]
 # Instruções do App
 
 > [!info] Status
-> **implementado** · versão: `1.27` · área: `usuario` · atualizado em 2026-09-27 · relacionados: [[sobre-app]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[score-saude-financeira]], [[specs/consultor]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[efeito-borboleta]]
+> **implementado** · versão: `1.28` · área: `usuario` · atualizado em 2026-12-10 · relacionados: [[sobre-app]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[score-saude-financeira]], [[specs/consultor]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[efeito-borboleta]], [[distribuição]], [[seguranca-autenticacao]]
 
 ### Problema
 
@@ -524,15 +524,15 @@ A lista abaixo é a **versão de referência** para o conteúdo estático do mó
   - **Resumo**: Use o app em outros dispositivos da mesma rede local.
   - **Conteúdo**: O modo LAN permite acessar o Sistema Financeiro pelo IP da máquina onde ele está rodando, a partir de celulares, tablets ou outros computadores conectados à mesma rede. Para ativá-lo, siga os passos abaixo.
     1. **Encerre o app** se ele estiver rodando.
-    2. **Defina a variável de ambiente** `APP_HOST` como `0.0.0.0` antes de iniciar o app. Exemplos:
-       - Windows (Prompt ou PowerShell): `$env:APP_HOST="0.0.0.0"; python app.py`
-       - macOS/Linux (Terminal): `APP_HOST=0.0.0.0 python app.py`
-       - Se usar um script de inicialização (`.command`, `.bat`, `.sh` etc.), adicione `export APP_HOST=0.0.0.0` (macOS/Linux) ou `$env:APP_HOST="0.0.0.0"` (Windows) antes da linha que executa o app.
-    3. **Descubra o IP local** da máquina onde o app está rodando:
+    2. **Descubra o IP local** da máquina onde o app está rodando:
        - Windows: abra o Prompt e execute `ipconfig`. Procure por "Endereço IPv4" na sua rede Wi-Fi/Ethernet.
        - macOS/Linux: abra o Terminal e execute `ifconfig` ou `ip addr`. Procure pelo endereço IPv4 da interface ativa (geralmente começa com `192.168.` ou `10.`).
+    3. **Defina `APP_HOST` como `0.0.0.0` e configure a URL e as allowlists para o IP encontrado** antes de iniciar o app:
+       - Windows PowerShell: `$env:APP_HOST="0.0.0.0"; $env:APP_PORT="8010"; $env:APP_URL="http://IP_DA_MAQUINA:8010"; $env:APP_ALLOWED_HOSTS="IP_DA_MAQUINA"; $env:APP_ALLOWED_ORIGINS="http://IP_DA_MAQUINA:8010"; python app.py`
+       - macOS/Linux: `APP_HOST=0.0.0.0 APP_PORT=8010 APP_URL=http://IP_DA_MAQUINA:8010 APP_ALLOWED_HOSTS=IP_DA_MAQUINA APP_ALLOWED_ORIGINS=http://IP_DA_MAQUINA:8010 python app.py`
+       - Os launchers oficiais de LAN preenchem essas variáveis automaticamente. Se usar um script próprio (`.command`, `.bat`, `.sh` etc.), configure as cinco variáveis antes da linha que executa o app.
     4. **No outro dispositivo**, abra o navegador e acesse `http://IP_DA_MAQUINA:8010`. A porta padrão é `8010`; se você alterou `APP_PORT`, use o valor correspondente.
-    5. **Firewall**: se o acesso não funcionar, o firewall do sistema operacional pode estar bloqueando a porta `8010`. Você precisará criar uma regra para permitir conexões na porta usada pelo app. Caso não saiba como fazer isso, uma IA externa (ChatGPT, Claude, Copilot etc.) pode ajudar a montar o comando ou o passo a passo específico para o seu sistema operacional e firewall.
+    5. **Firewall**: se o acesso não funcionar, o firewall do sistema operacional pode estar bloqueando a porta `8010`. No Windows, permita conexões TCP de entrada nessa porta somente no perfil/rede confiável; no macOS/Linux, permita a porta usada pelo app na rede local.
     6. **Segurança**: use o modo LAN apenas em redes confiáveis (sua casa ou escritório). Não exponha o app diretamente na internet. Para acesso remoto real, use um reverse-proxy com HTTPS (por exemplo, Nginx, Traefik ou Cloudflare Tunnel) e autenticação adicional. Uma IA externa também pode auxiliar na montagem da configuração de reverse-proxy, desde que você revise as recomendações e não compartilhe senhas, chaves ou arquivos de dados.
   - **Termos de busca**: LAN, rede, compartilhar, IP, acesso remoto, HTTPS, firewall, APP_HOST, 0.0.0.0
   - **Módulo relacionado**: *(infraestrutura)*
@@ -650,6 +650,7 @@ Nenhuma pendência conhecida.
 - `0.8` — 2026-08-04 — Passo 4 do plano concluído: item **Instruções** confirmado no menu **Usuário** entre Preferências e Sobre, navegação interna conectada em `web/app.js` e proteção de autenticação herdada do fluxo normal do app.
 - `0.7` — 2026-08-04 — Passo 3 do plano concluído: criada `web/modules/instructions-view.js` com renderização de grupos, busca local, accordion, estado vazio e links internos; adicionada seção `#instructionsView` em `web/index.html`, integração em `web/app.js` e estilos básicos em `web/styles.css`.
 - `0.6` — 2026-08-04 — Passo 2 do plano concluído: criado `web/modules/instructions-content.js` com todo o conteúdo estático, offline e versionado da central de ajuda, incluindo funções utilitárias de busca e navegação por tópico.
+- `1.28` — 2026-12-10 — O tópico `modo-lan` passa a exigir `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS` junto com `APP_HOST`, documenta a configuração do firewall Windows e orienta o uso dos launchers que detectam o IP automaticamente.
 - `0.5` — 2026-08-04 — Expandido o tópico `modo-lan` com instruções técnicas detalhadas de configuração (`APP_HOST=0.0.0.0`, descoberta de IP, firewall, reverse-proxy) e orientação sobre uso de IA externa como auxílio.
 - `0.4` — 2026-08-04 — Adicionado tópico `cambio-moedas` ao grupo `lancamentos-contas`, cobrindo lançamentos em moeda estrangeira, taxa de câmbio e normalização para BRL.
 - `0.3` — 2026-08-04 — Passo 1 do plano concluído: adicionada a seção **Conteúdo inicial** com a lista final de tópicos, grupos, termos de busca e textos didáticos que cobrem os critérios 3, 7, 8, 9, 10 e 16.

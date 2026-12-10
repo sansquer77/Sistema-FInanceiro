@@ -195,19 +195,11 @@ HOST = os.environ.get("APP_HOST", "127.0.0.1")
 PORT = int(os.environ.get("APP_PORT", "8010"))
 PUBLIC_URL = os.environ.get("APP_URL", f"http://sistema-financeiro.localhost:{PORT}")
 LOCAL_ALLOWED_HOSTS = frozenset({"sistema-financeiro.localhost", "localhost", "127.0.0.1"})
-DEFAULT_ALLOWED_HOSTS = frozenset({
-    "sistema-financeiro.net",
-    "sistema-financeiro.net:8030",
-    "192.168.1.212",
-    "192.168.1.212:8030",
-})
-DEFAULT_ALLOWED_ORIGINS = frozenset({
-    "http://sistema-financeiro.localhost:8010",
-    "https://sistema-financeiro.net:8030",
-    "http://sistema-financeiro.net:8030",
-    "https://192.168.1.212:8030",
-    "http://192.168.1.212:8030",
-})
+# spec: distribuicao/distribuição v2.11 — critérios 3, 18 e 24
+# Non-local hosts/origins belong to the operator's runtime configuration. Keeping
+# only the local defaults prevents a packaged copy from inheriting another LAN.
+DEFAULT_ALLOWED_HOSTS = frozenset()
+DEFAULT_ALLOWED_ORIGINS = frozenset()
 MAX_JSON_BODY_BYTES = 1 * 1024 * 1024
 GZIP_MIN_BYTES = 1024
 SESSION_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
