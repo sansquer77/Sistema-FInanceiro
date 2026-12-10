@@ -2,13 +2,27 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.64
+versao: 16.65
 atualizado: 2026-12-10
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
 ---
 
 # Sistema Financeiro — Documentação
+
+## Sobre o produto
+
+O **Sistema Financeiro** é um aplicativo gratuito e open source de finanças pessoais para controlar contas, lançamentos, cartões de crédito, faturas, investimentos, orçamento e Saúde Financeira. O produto segue uma abordagem **local-first**: os dados permanecem no computador do usuário por padrão, em um banco SQLite, sem dependência obrigatória de nuvem para o uso diário.
+
+Para uma visão rápida, consulte o [README público do projeto](../README.md), a [página oficial do aplicativo](https://sistemafinanceiro.app.br) e a [página de download para Windows, macOS e Linux](https://sistemafinanceiro.app.br/download).
+
+### Caminhos rápidos
+
+- [Visão geral do produto](visao-produto.md) — proposta, princípios e estado atual dos módulos.
+- [Como instalar e executar](../README.md#como-rodar-a-partir-do-código) — execução a partir do código-fonte.
+- [Como baixar uma versão pronta](https://sistemafinanceiro.app.br/download) — pacotes oficiais para desktop e servidor.
+- [Documentação de distribuição](distribuição.md) — geração, instalação e validação dos pacotes.
+- [Arquitetura do sistema](arquitetura.md) — camadas, rotas, tabelas e fluxos principais.
 
 > [!info] Como usar este vault
 > Abra esta pasta no **Obsidian** para navegação por wikilinks, grafo de dependências e painel de tags. Funciona igualmente como markdown puro em qualquer IDE ou agente de IA. O processo de desenvolvimento está em [[sdd]].
@@ -159,6 +173,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.65` — 2026-12-10 — Adicionada uma entrada pública orientada a pessoas no MoC, com resumo do aplicativo de finanças pessoais, caminhos rápidos e links descritivos para instalação, downloads, arquitetura e distribuição.
 - `16.64` — 2026-12-10 — [[specs/sobre-app]] v1.15 registra a versão do produto `2.2.1` (PATCH), consolidando as correções de configuração e acesso em rede, especialmente no launcher Windows.
 - `16.63` — 2026-11-27 — [[specs/consultor]] v2.63 e [[adr/0019-inferencia-local-webllm]] v1.6 adicionam Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com resumo de uso e estimativa de memória.
 - `16.62` — 2026-11-27 — [[specs/consultor]] v2.62, [[specs/tendencias-saude-financeira]] v2.35 e [[adr/0019-inferencia-local-webllm]] v1.5 serializam gerações locais entre Tendências e Consultor para evitar perda cruzada do engine WebGPU.
