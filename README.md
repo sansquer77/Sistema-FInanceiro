@@ -1,22 +1,33 @@
-# Sistema Financeiro
+# Sistema Financeiro — aplicativo de finanças pessoais local-first
 
-Sistema financeiro pessoal **local-first**: contas correntes, cartões de crédito, investimentos, categorias/tags, limites de gastos, importação de extratos e Score de Saúde Financeira — tudo rodando no seu próprio computador, sem depender de nuvem para operar no dia a dia.
+O **Sistema Financeiro** é um aplicativo gratuito e open source para controle financeiro pessoal: contas correntes, cartões de crédito, faturas, investimentos, orçamento, importação de extratos e Saúde Financeira em um só lugar.
 
-Inspirado na clareza de apps de finanças pessoais, mas 100% seus: os dados ficam em um banco SQLite local, o backend é Python puro (sem framework web) e o frontend é HTML/JS nativo (sem build step).
+Ele roda no seu próprio computador, com os dados armazenados localmente em SQLite e sem dependência obrigatória de nuvem para o uso diário. É uma alternativa privada para quem procura um aplicativo de finanças pessoais, controle de gastos e organização do orçamento doméstico.
 
-## Funcionalidades
+Página oficial: [sistemafinanceiro.app.br](https://sistemafinanceiro.app.br) · [Baixar o aplicativo para Windows, macOS e Linux](https://sistemafinanceiro.app.br/download)
+
+## Recursos principais
 
 - Contas correntes multi-moeda (`BRL`, `USD`, `EUR`, `GBP`)
-- Cartões de crédito com faturas e parcelamentos
-- Portfólio de investimentos
-- Categorias, subcategorias e tags, com classificação assistida local
-- Limites de gastos por categoria
+- Lançamentos, categorias, subcategorias, tags e recorrências
+- Cartões de crédito com faturas, parcelas e limites
+- Portfólio de investimentos e renda fixa
+- Limites de gastos por categoria e objetivos financeiros
 - Importação de extratos e planilhas modelo
-- Score de Saúde Financeira e tendências
-- Modo Privacidade (ocultar valores em tela)
-- Modo local ou exposição controlada na rede local (LAN)
+- Score de Saúde Financeira e análise de tendências
+- Classificação assistida baseada nos hábitos locais
+- Modo Privacidade para ocultar valores em tela
+- Uso local ou acesso controlado em uma rede doméstica confiável
 
-## Como rodar localmente
+## Privacidade e arquitetura
+
+O aplicativo foi projetado para ser **local-first**: o banco de dados principal fica no computador do usuário, os valores monetários são armazenados com precisão em centavos e o acesso externo é opcional. O backend usa Python sem framework web; o frontend usa HTML, CSS e JavaScript nativo, sem etapa de build.
+
+## Baixe uma versão pronta
+
+Os pacotes oficiais gratuitos para [Windows, macOS e Linux estão disponíveis na página de download](https://sistemafinanceiro.app.br/download). Também é possível consultar o [histórico de versões e as notas das Releases no GitHub](../../releases).
+
+## Como rodar a partir do código
 
 Pré-requisito: Python 3 instalado — sem outras dependências.
 
@@ -24,18 +35,17 @@ Pré-requisito: Python 3 instalado — sem outras dependências.
 python3 app.py
 ```
 
-O app cria automaticamente um banco SQLite vazio na primeira execução e fica disponível em modo local no navegador.
+Na primeira execução, o aplicativo cria automaticamente um banco SQLite vazio e fica disponível no navegador em modo local.
 
-## Instalação como aplicativo (macOS/Windows)
+## Documentação, instalação e contribuição
 
-Pacotes prontos (sem precisar instalar Python) estão disponíveis nas [Releases do GitHub](../../releases). Descompacte o zip da sua plataforma e execute o instalador correspondente (`.command` no macOS, `.bat` no Windows).
+- [Documentação técnica e especificações do produto](docs/README.md)
+- [Instruções de deploy em rede local ou servidor](README-deploy.md)
+- [Como obter ajuda e participar das Discussions](.github/SUPPORT.md)
+- [Licença Apache 2.0](LICENSE)
 
-## Documentação técnica
-
-A documentação completa do produto — specs por módulo, arquitetura, ADRs, glossário e o processo de Spec Driven Development (SDD) usado neste repositório — vive no vault Obsidian em [`docs/README.md`](docs/README.md). Comece por ali antes de propor ou implementar qualquer mudança.
-
-Para instruções de deploy em rede local ou servidor, veja [`README-deploy.md`](README-deploy.md).
+A documentação técnica cobre arquitetura, módulos, regras de negócio, segurança, distribuição e o processo de Spec Driven Development (SDD) usado neste repositório.
 
 ## Licença
 
-Distribuído gratuitamente como projeto open source sob a **Apache License 2.0**. Consulte [`LICENSE`](LICENSE).
+Distribuído gratuitamente como projeto open source sob a **Apache License 2.0**.

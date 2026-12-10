@@ -1,0 +1,21 @@
+title: "[Atualização] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use esta categoria para anúncios públicos sobre versões, downloads, mudanças importantes ou eventos do projeto. Prefira títulos que expliquem o benefício ou o tema da atualização.
+  - type: input
+    id: summary
+    attributes:
+      label: Resumo da atualização
+      description: Explique em uma frase o que mudou.
+      placeholder: Nova versão com melhorias em cartões e importação de extratos
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Detalhes
+      description: Inclua links para a release, documentação ou página de download.
+    validations:
+      required: true
