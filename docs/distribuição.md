@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.18
+versao: 2.19
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.18` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.19` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -109,6 +109,7 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - Se o binario do launcher dentro do `.app` for substituido, assinaturas antigas em `Contents/_CodeSignature` devem ser removidas para evitar assinatura inconsistente.
 - O instalador macOS deve copiar a aplicacao para `~/Documents/Sistema Financeiro`, excluindo `data/`, `secure/`, `tests/`, `docs/`, `__pycache__/`, `.DS_Store` e `Sistema Financeiro.app/`.
 - O instalador macOS deve instalar `Sistema Financeiro.app` em `/Applications` e pedir permissao administrativa via macOS quando necessario.
+- O fallback administrativo do instalador macOS deve receber `APP_SOURCE` como argumento separado do AppleScript e montar o comando com `quoted form of`; nenhum caminho deve ser interpolado na string de shell privilegiada.
 - O instalador Windows deve manter os dados locais fora do pacote e nao deve copiar dados de desenvolvimento.
 - Builds PyInstaller devem ser gerados no sistema operacional alvo; o build Windows deve ser feito em Windows, nao em macOS.
 - A URL padrao do app distribuido deve ser `http://sistema-financeiro.localhost:8010` quando suportada pela plataforma.
@@ -156,6 +157,7 @@ Nao ha rotas de API nem tabelas novas para distribuicao.
 - [x] Tornar `launcher.c` portátil e compilá-lo como binário universal no workflow macOS.
 - [x] Remover do repositório o binário pré-compilado, scripts administrativos privados e documentação operacional local; manter somente o guia público genérico.
 - [x] Adicionar gate CI para impedir caminhos, IPs e volumes da instalação privada em arquivos públicos de distribuição.
+- [x] Corrigir a passagem do caminho do bundle no fallback administrativo do instalador macOS e adicionar teste estático contra interpolação de shell privilegiada.
 
 Arquivos e diretorios afetados:
 
@@ -190,6 +192,7 @@ Arquivos e diretorios afetados:
 - Dado qualquer pacote gerado, quando o usuario abrir o README de instalacao na raiz da plataforma, entao encontra secoes separadas para execucao local e execucao em rede.
 - Dado qualquer pacote gerado, quando inspecionado, entao nao existe `Aplicativo/README.md` de desenvolvimento.
 - Dado o pacote macOS instalado, quando o usuario executa `Abrir Sistema Financeiro na Rede.command`, entao o app sobe em `0.0.0.0`, mostra uma URL com o IP local detectado e permite acesso de outros dispositivos da mesma rede.
+- Dado um caminho de origem do bundle que contenha apóstrofo ou aspas, quando a cópia administrativa do instalador macOS for executada, então o caminho será tratado como um único argumento e nenhum trecho dele será interpretado como comando.
 - Dado o pacote Windows instalado, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o launcher seleciona um IPv4 ativo, propaga a mesma URL para `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`, sobe em `0.0.0.0` e permite acesso de outros dispositivos da mesma rede.
 - Dado um Windows sem IPv4 elegivel para LAN, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o launcher informa o problema e nao inicia silenciosamente um servidor local com URL de rede invalida.
 - Dado um cliente macOS/Linux, quando `configurar_mac.sh` e executado com IP, dominio e porta fornecidos pelo operador, entao essa combinacao fica presente em `/etc/hosts`.
@@ -226,6 +229,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.19` — 2026-12-11 — O fallback administrativo do instalador macOS deixa de interpolar `APP_SOURCE` no shell privilegiado; o caminho passa como argumento ao AppleScript e é protegido com `quoted form of`, com teste de regressão contra injeção de comando. A correção integra a versão de produto `2.2.2`.
 - `2.18` — 2026-12-11 — `cryptography` é atualizado para `51.0.1` com hashes regenerados; a auditoria obrigatória de `requirements.txt` e `requirements-build.txt` passa a rodar em PRs, pushes, agenda semanal e antes dos três builds de release.
 - `2.17` — 2026-12-11 — Dependências runtime e de build foram declaradas em arquivos separados com versões fixadas; a documentação de operação passa a apontar para o inventário de endpoints e para a verificação manual de atualização.
 - `2.16` — 2026-12-11 — O launcher macOS passa a ser fonte C portátil, compilado como binário universal no CI; o binário pré-compilado e os documentos/scripts operacionais privados deixam de ser publicados, e os exemplos públicos passam a usar placeholders.

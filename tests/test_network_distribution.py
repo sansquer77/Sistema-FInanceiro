@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_LAUNCHER = ROOT / "Sistema Financeiro - Distribuicao" / "Windows" / "Aplicativo" / "Abrir Sistema Financeiro.bat"
 WINDOWS_HOSTS = ROOT / "Sistema Financeiro - Distribuicao" / "Windows" / "configurar_windows.ps1"
 MACOS_HOSTS = ROOT / "Sistema Financeiro - Distribuicao" / "MacOS" / "configurar_mac.sh"
+MACOS_INSTALLER = ROOT / "Sistema Financeiro - Distribuicao" / "MacOS" / "Instalar Sistema Financeiro.command"
 MACOS_LAUNCHER_SOURCE = ROOT / "launcher.c"
 MACOS_WORKFLOW = ROOT / ".github" / "workflows" / "build-macos.yml"
 
@@ -69,6 +70,14 @@ class NetworkDistributionTests(unittest.TestCase):
         self.assertIn("-arch x86_64", workflow)
         self.assertIn("lipo -info", workflow)
         self.assertIn("Contents/MacOS/launcher", workflow)
+
+    def test_macos_installer_passes_source_as_quoted_applescript_argument(self):
+        source = MACOS_INSTALLER.read_text(encoding="utf-8")
+        self.assertIn('/usr/bin/osascript - "$APP_SOURCE" <<\'APPLESCRIPT\'', source)
+        self.assertIn("set sourcePath to item 1 of argv", source)
+        self.assertIn("quoted form of sourcePath", source)
+        self.assertNotIn("'$APP_SOURCE'", source)
+        self.assertNotIn('do shell script \\"', source)
 
 
 if __name__ == "__main__":
