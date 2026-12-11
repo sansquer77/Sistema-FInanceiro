@@ -4315,6 +4315,18 @@ padding: 8px 16px;
   line-height: 1.5;
 }
 
+.about-version-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.about-version-value .form-help {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .about-definition-list a {
   color: var(--accent-dark);
   font-weight: 900;

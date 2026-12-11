@@ -4,7 +4,6 @@ import gzip
 import hashlib
 import json
 import logging
-import mimetypes
 import os
 import re
 import sqlite3
@@ -15,7 +14,7 @@ from email.utils import formatdate, parsedate_to_datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from urllib.parse import parse_qs
 import ipaddress
 
@@ -226,6 +225,59 @@ SECURITY_HEADERS = {
 }
 LOGGER = logging.getLogger("sistema_financeiro")
 
+_STATIC_FILE_INDEXES: dict[str, dict[str, Path]] = {}
+_STATIC_CONTENT_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".gif": "image/gif",
+    ".html": "text/html; charset=utf-8",
+    ".ico": "image/x-icon",
+    ".jpeg": "image/jpeg",
+    ".jpg": "image/jpeg",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".txt": "text/plain; charset=utf-8",
+    ".wasm": "application/wasm",
+    ".webp": "image/webp",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+}
+
+
+def _static_file_index() -> dict[str, Path]:
+    """Return the trusted URL-to-file map for the packaged web root."""
+    web_root = WEB_ROOT.resolve()
+    cache_key = str(web_root)
+    cached = _STATIC_FILE_INDEXES.get(cache_key)
+    if cached is not None:
+        return cached
+
+    index: dict[str, Path] = {}
+    for candidate in web_root.rglob("*"):
+        try:
+            resolved = candidate.resolve(strict=True)
+        except OSError:
+            continue
+        if resolved.is_file() and resolved.is_relative_to(web_root):
+            index[resolved.relative_to(web_root).as_posix()] = resolved
+    if "index.html" in index:
+        index[""] = index["index.html"]
+    _STATIC_FILE_INDEXES[cache_key] = index
+    return index
+
+
+def _static_request_path(request_target: str) -> tuple[str, str] | None:
+    """Decode a request path without turning it into a filesystem path."""
+    path = unquote(urlsplit(request_target).path)
+    if any(ord(character) < 32 or ord(character) == 127 for character in path):
+        return None
+    relative = path.lstrip("/")
+    if any(segment == ".." for segment in relative.split("/")):
+        return None
+    return path, relative
+
 
 def normalize_netloc(value: str) -> str:
     parsed = urlsplit(f"//{value.strip().lower()}")
@@ -435,8 +487,10 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json(app_info())
 
     def handle_latest_version(self) -> None:
-        # spec: alerta-nova-versao v1.2 — critérios 1, 2, 3 e 6
-        self.send_json(latest_version_info())
+        # spec: alerta-nova-versao v1.3 — critérios 1, 2, 3, 6 e 7
+        query = parse_qs(urlsplit(self.path).query)
+        force = query.get("force", [""])[0].strip().lower() in {"1", "true", "yes", "on"}
+        self.send_json(latest_version_info(force=force))
 
     def handle_list_accounts(self) -> None:
         user = self.require_user()
@@ -1920,18 +1974,16 @@ class AppHandler(BaseHTTPRequestHandler):
         )
 
     def serve_static(self) -> None:
-        path = self.path.split("?", 1)[0]
-        if path in ("", "/"):
-            file_path = WEB_ROOT / "index.html"
-        else:
-            file_path = (WEB_ROOT / path.lstrip("/")).resolve()
-            if not str(file_path).startswith(str(WEB_ROOT.resolve())):
-                self.send_error(HTTPStatus.FORBIDDEN)
-                return
-        if not file_path.exists() or not file_path.is_file():
+        request = _static_request_path(self.path)
+        if request is None:
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return
+        path, relative_path = request
+        file_path = _static_file_index().get(relative_path)
+        if file_path is None:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
-        content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+        content_type = _STATIC_CONTENT_TYPES.get(file_path.suffix.lower(), "application/octet-stream")
         body = file_path.read_bytes()
         stat = file_path.stat()
         etag = f'"{hashlib.sha256(body).hexdigest()}"'

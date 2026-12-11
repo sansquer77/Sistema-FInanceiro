@@ -31,11 +31,18 @@ Os pacotes oficiais gratuitos para [Windows, macOS e Linux estão disponíveis n
 
 ## Como rodar a partir do código
 
-Pré-requisito: Python 3 instalado — sem outras dependências.
+Pré-requisito: Python 3 instalado. Para executar a partir do código-fonte,
+instale as dependências fixadas:
 
 ```bash
+python3 -m pip install -r requirements.txt
 python3 app.py
 ```
+
+`cryptography` é usada para segredos e backups criptografados; `certifi`
+fornece um bundle de certificados para conexões HTTPS externas quando o
+ambiente Python não oferece um bundle adequado. Os pacotes prontos já incluem
+essas bibliotecas.
 
 Na primeira execução, o aplicativo cria automaticamente um banco SQLite vazio e fica disponível no navegador em modo local.
 

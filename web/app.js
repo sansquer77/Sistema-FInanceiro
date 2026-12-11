@@ -560,6 +560,8 @@ const simulationEmptyState = document.querySelector("#simulationEmptyState");
 const simulationResultsContent = document.querySelector("#simulationResultsContent");
 const resetSimulationButton = document.querySelector("#resetSimulationButton");
 const aboutAppVersion = document.querySelector("#aboutAppVersion");
+const checkForUpdatesButton = document.querySelector("#checkForUpdatesButton");
+const versionCheckStatus = document.querySelector("#versionCheckStatus");
 const globalSearchTrigger = document.querySelector("#globalSearchTrigger");
 const globalSearchDialog = document.querySelector("#globalSearchDialog");
 const globalSearchInput = document.querySelector("#globalSearchInput");
@@ -1497,6 +1499,9 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   commandPaletteTrigger?.click();
 });
+checkForUpdatesButton?.addEventListener("click", () => {
+  loadLatestVersion({ force: true, manual: true });
+});
 updatePrivacyToggleButton(privacyToggleButton, document.documentElement.dataset.privacy);
 observePrivacyMoneyValues(document.body);
 
@@ -1659,15 +1664,45 @@ function renderAppInfo() {
   }
 }
 
-async function loadLatestVersion() {
+function renderVersionCheckStatus(info, { manual = false } = {}) {
+  if (!versionCheckStatus) {
+    return;
+  }
+  if (!info?.check_performed && info?.automatic_check_disabled && !manual) {
+    versionCheckStatus.textContent = "Checagem automática desativada pelo operador. Use o botão para consultar agora.";
+    return;
+  }
+  if (!info?.latest_version) {
+    versionCheckStatus.textContent = manual ? "Não foi possível consultar a versão publicada agora." : "";
+    return;
+  }
+  if (info.update_available) {
+    versionCheckStatus.textContent = `Há uma versão mais recente disponível: ${info.latest_version}.`;
+    return;
+  }
+  versionCheckStatus.textContent = manual ? "Você está usando a versão mais recente disponível." : "";
+}
+
+async function loadLatestVersion({ force = false, manual = false } = {}) {
+  if (manual && checkForUpdatesButton) {
+    checkForUpdatesButton.disabled = true;
+    checkForUpdatesButton.textContent = "Verificando...";
+  }
   try {
-    state.latestVersion = await api("/api/latest-version");
+    state.latestVersion = await api(force ? "/api/latest-version?force=1" : "/api/latest-version");
+    renderVersionCheckStatus(state.latestVersion, { manual });
   } catch (error) {
     state.latestVersion = null;
+    renderVersionCheckStatus(null, { manual });
   }
   if (state.user && !dashboardView.hidden) {
     renderCockpit();
   }
+  if (manual && checkForUpdatesButton) {
+    checkForUpdatesButton.disabled = false;
+    checkForUpdatesButton.textContent = "Verificar atualizações";
+  }
+  return state.latestVersion;
 }
 
 function resetSessionState() {

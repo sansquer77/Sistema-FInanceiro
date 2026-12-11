@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.70
+versao: 16.72
 atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
@@ -176,6 +176,8 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.72` — 2026-12-11 — [[arquitetura]] v4.71 registra o endurecimento do servidor de arquivos estáticos e [[specs/backup-restauracao]] v1.3 documenta a fronteira de confiança dos caminhos de backup.
+- `16.71` — 2026-12-11 — [[seguranca]] v1.2 enumera endpoints externos, [[specs/alerta-nova-versao]] v1.3 adiciona opt-out e consulta manual, e [[specs/landing-page]] v2.3 documenta a verificação dos downloads; dependências runtime/build passam a ter versões fixadas.
 - `16.70` — 2026-12-11 — [[distribuição]] v2.16 torna o launcher macOS universal e reproduzível no CI, remove binários pré-compilados e material operacional privado do repositório e mantém o guia público de deploy com placeholders.
 - `16.69` — 2026-12-11 — [[distribuição]] v2.15 e [[adr/0013-dependencias-frontend-v2]] v1.5 passam a verificar os bytes dos vendors no CI, separar hashes upstream/repositório e preservar os fins de linha vendorizados; bytecode Python rastreado foi removido.
 - `16.68` — 2026-12-11 — Adicionado [[seguranca]], guia público sobre localização dos dados, criptografia, tráfego externo, IA, backups, limitações e ausência de garantia/auditoria independente.

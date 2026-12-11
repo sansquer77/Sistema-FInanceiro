@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 4.70
-atualizado: 2026-12-10
+versao: 4.71
+atualizado: 2026-12-11
 relacionados:
   - "[[requisitos]]"
   - "[[sdd]]"
@@ -19,8 +19,9 @@ tags: [arquitetura, meta]
 # Arquitetura
 
 > [!info] Status
-> **implementado** · versão: `4.70` · área: `meta` · atualizado em 2026-12-10 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
+> **implementado** · versão: `4.71` · área: `meta` · atualizado em 2026-12-11 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
 
+- `4.71` — 2026-12-11 — O servidor HTTP serve somente arquivos presentes no índice confiável do diretório `web/`, rejeita segmentos de travessia e caracteres de controle e usa tipos MIME fixos para impedir injeção em cabeçalhos.
 - `4.70` — 2026-12-10 — Hosts e origens não locais deixam de ter defaults específicos da instalação; launchers LAN devem fornecer a URL e as allowlists em tempo de execução, com detecção dinâmica no Windows.
 - `4.69` — 2026-12-03 — A Reserva de Emergência propaga a marcação pela identidade lógica do investimento e agrega aportes de Renda Fixa com vencimentos iguais ou diferentes, mantendo a exclusividade com Objetivos.
 
@@ -39,7 +40,7 @@ secure/             Chave mestra local de segredos criptografados (não versiona
 docs/               Requisitos, arquitetura, specs e referências
 ```
 
-O servidor HTTP revalida arquivos estáticos com `ETag` e `Last-Modified`; arquivos não versionados usam `Cache-Control: no-cache` para permitir `304 Not Modified` sem cache agressivo. Respostas JSON da API usam `Cache-Control: no-store` e `Pragma: no-cache`; acima de 1 KB podem ser comprimidas com gzip quando o cliente envia `Accept-Encoding: gzip`.
+O servidor HTTP resolve arquivos estáticos por um índice confiável do diretório `web/`, sem transformar o caminho recebido da requisição em caminho de filesystem. Segmentos de travessia e caracteres de controle são rejeitados; o tipo MIME sai de uma tabela fixa. Os arquivos são revalidados com `ETag` e `Last-Modified`; arquivos não versionados usam `Cache-Control: no-cache` para permitir `304 Not Modified` sem cache agressivo. Respostas JSON da API usam `Cache-Control: no-store` e `Pragma: no-cache`; acima de 1 KB podem ser comprimidas com gzip quando o cliente envia `Accept-Encoding: gzip`.
 
 As fronteiras de responsabilidade e os sinais de alerta para crescimento de módulos estão consolidados em [[qualidade-codigo]]. Além da revisão manual, `tests/test_code_quality.py` aplica um gate automatizado aos limites e às fronteiras arquiteturais verificáveis.
 

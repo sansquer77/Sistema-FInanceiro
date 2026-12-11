@@ -2,8 +2,8 @@
 tipo: spec
 area: backup-restauracao
 status: implementado
-versao: 1.2
-atualizado: 2026-09-25
+versao: 1.3
+atualizado: 2026-12-11
 relacionados:
   - "[[migracao-banco-v2]]"
   - "[[privacidade-valores]]"
@@ -18,7 +18,7 @@ aliases: ["Backup e Restauração"]
 # Backup e Restauração
 
 > [!info] Status
-> **implementado** · versão: `1.2` · área: `backup-restauracao` · atualizado em 2026-09-25 · relacionados: [[migracao-banco-v2]], [[privacidade-valores]], [[../adr/0018-backup-completo-criptografado]], [[alertas-cockpit]]
+> **implementado** · versão: `1.3` · área: `backup-restauracao` · atualizado em 2026-12-11 · relacionados: [[migracao-banco-v2]], [[privacidade-valores]], [[../adr/0018-backup-completo-criptografado]], [[alertas-cockpit]]
 
 ## Problema
 
@@ -66,6 +66,7 @@ Usuário local que quer proteger seus dados contra falha do disco, perda do comp
 - O backup automático ocorre na abertura quando estiver vencido. Agendamento com o app fechado depende de integração posterior com o agendador do sistema operacional.
 - A retenção remove apenas pacotes válidos excedentes, nunca o último pacote válido nem arquivos que não tenham sido confirmados como backups do app.
 - O destino não pode apontar para `data/`, `secure/`, o diretório temporário de restauração ou uma subpasta do próprio pacote em criação.
+- O caminho do destino e o caminho do pacote são entradas deliberadas do responsável autenticado da instalação; ambos são convertidos para um caminho canônico existente antes de qualquer leitura ou escrita, e a validação rejeita caminhos relativos, internos protegidos, inexistentes ou incompatíveis com o tipo esperado.
 - A política protege a instalação SQLite inteira, inclusive em servidor caseiro com poucos usuários concorrentes; ela nunca filtra o pacote pelo usuário autenticado.
 - Somente o usuário ativo mais antigo pode configurar, executar manualmente ou restaurar backups. As demais contas consultam o estado sem obter o segredo e sem poder alterar o ambiente compartilhado.
 - Duas criações ou restaurações não podem executar simultaneamente no mesmo processo.
@@ -76,6 +77,7 @@ Usuário local que quer proteger seus dados contra falha do disco, perda do comp
 - A senha do pacote é validada com confirmação e permanece apenas em memória durante a operação, salvo quando o usuário opta explicitamente por armazená-la criptografada para automação.
 - O pacote não usa ZipCrypto nem a criptografia legada do `zipfile`; o container ZIP transporta um payload protegido por criptografia autenticada definida em [[../adr/0018-backup-completo-criptografado]].
 - Logs e mensagens não exibem senha, chave mestra, caminho de arquivos sensíveis internos, conteúdo financeiro ou payload bruto.
+- Os alertas de path injection do CodeQL nos fluxos de backup correspondem a essa configuração operacional autenticada; a fronteira aplicável é o responsável da instalação, não um parâmetro anônimo ou uma entrada financeira remota.
 - O app não envia backups para serviços externos nesta primeira versão.
 - O usuário é alertado de que perder a senha e a chave mestra impede a recuperação do pacote.
 
@@ -138,6 +140,7 @@ Usuário local que quer proteger seus dados contra falha do disco, perda do comp
 
 ## Changelog
 
+- `1.3` — 2026-12-11 — Documentada a fronteira de confiança dos caminhos de backup configuráveis pelo responsável autenticado e a validação canônica aplicada antes de leitura ou escrita.
 - `1.2` — 2026-09-25 — Falhas de destino do backup automático não bloqueiam a inicialização e geram alerta crítico para o responsável da instalação.
 - `1.1` — 2026-09-24 — Validação do Backup confirmada pelo responsável do produto; spec marcada como implementada. Agendamento com o app fechado permanece como evolução futura.
 - `1.0` — 2026-09-05 — Implementação concluída e em revisão de distribuição: política global segura para ambiente multiusuário, backup online autenticado, restauração em duas fases com acesso exclusivo na promoção, salvaguarda, agendamento na abertura, retenção validada, interface e testes de falha/round-trip.

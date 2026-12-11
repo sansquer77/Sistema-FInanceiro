@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 WEB_ROOT = REPOSITORY_ROOT / "web"
 MODULE_ROOT = WEB_ROOT / "modules"
+ROOT_VERSION_CHECK_SOURCE = (REPOSITORY_ROOT / "financeiro/version_check.py").read_text(encoding="utf-8")
 
 
 class FrontendModuleContractTest(unittest.TestCase):
@@ -23,6 +24,15 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("shouldSkipUnauthenticatedRequest", api)
         self.assertIn('"/api/app-info"', api)
         self.assertIn('"/api/latest-version"', api)
+
+    def test_version_check_has_manual_refresh_and_force_query(self) -> None:
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+
+        self.assertIn('id="checkForUpdatesButton"', index)
+        self.assertIn('id="versionCheckStatus"', index)
+        self.assertIn('"/api/latest-version?force=1"', app)
+        self.assertIn("SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK", ROOT_VERSION_CHECK_SOURCE)
 
     def test_investment_launch_form_explains_total_and_keeps_costs_optional(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")

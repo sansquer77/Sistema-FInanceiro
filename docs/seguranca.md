@@ -2,7 +2,7 @@
 tipo: produto
 area: seguranca
 status: implementado
-versao: 1.1
+versao: 1.2
 atualizado: 2026-12-11
 relacionados:
   - "[[../SECURITY|Política de segurança]]"
@@ -20,7 +20,7 @@ aliases: ["Segurança e transparência de dados", "Modelo de ameaças"]
 # Segurança e transparência de dados
 
 > [!info] Status
-> **implementado** · versão: `1.1` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[../SECURITY|Política de segurança]], [[../requisitos|Requisitos]], [[../arquitetura|Arquitetura]]
+> **implementado** · versão: `1.2` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[../SECURITY|Política de segurança]], [[../requisitos|Requisitos]], [[../arquitetura|Arquitetura]]
 
 ## Aviso importante
 
@@ -168,6 +168,34 @@ nível de proteção do transporte depende da integração e da configuração:
 | SMTP e recuperação de senha | Quando o usuário configura e usa recuperação ou notificações | Endereço do destinatário, mensagem e metadados necessários ao envio | Servidor SMTP configurado pelo operador; STARTTLS depende de `use_tls` |
 | Verificação de versão | Quando o fluxo de atualização consulta a versão disponível | Versão local e metadados da consulta, sem dados financeiros | Endpoint oficial de versão/release |
 
+### Endereços e endpoints
+
+O app não envia dados para todos os endereços abaixo em toda execução. Cada
+linha depende do módulo usado, da configuração do operador ou de uma ação
+explícita do usuário.
+
+| Endereço | Quando o app acessa | Observação |
+|---|---|---|
+| `https://sistemafinanceiropage.vercel.app/api/latest-version` | Checagem automática de versão, quando não desabilitada | Consulta metadados da versão e usa cache de até 1 hora. |
+| `https://sistemafinanceiropage.vercel.app/api/latest-version?force=1` | Botão **Verificar atualizações** na tela Sobre | Consulta manual, ignora o cache e continua disponível com o opt-out automático ativo. |
+| `https://api.github.com/repos/sansquer77/Sistema-Financeiro/releases/latest` | Backend da Landing Page ao servir downloads e a API de versão | Chamada server-side; o app não envia o banco ou dados financeiros. |
+| `https://query1.finance.yahoo.com/` e `https://query2.finance.yahoo.com/` | Cotações, eventos e dividendos compatíveis | Envia símbolos, períodos e parâmetros técnicos. |
+| `https://api.coingecko.com/api/v3/simple/price` | Cotações de criptoativos | Envia identificadores dos ativos e moeda de referência. |
+| `https://api.bcb.gov.br/` e `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/` | PTAX e séries de indexadores | Envia séries e datas; não envia lançamentos. |
+| `https://www.anbima.com.br/feriados/arqs/feriados_nacionais.xls` | Atualização do calendário de dias úteis | Baixa o calendário público e persiste uma cópia local. |
+| `https://sistemaswebb3-listados.b3.com.br/` | Eventos de ativos listados na B3 | Consulta pública conforme o ativo selecionado. |
+| `https://api.nasdaq.com/` | Dividendos de ativos Nasdaq | Consulta pública conforme o ativo selecionado. |
+| `https://data.maisretorno.com/` | Somente com Mais Retorno habilitado | Envia identificador derivado do CNPJ, datas e chave no cabeçalho. |
+| `https://api.openai.com/`, `https://api.anthropic.com/`, `https://generativelanguage.googleapis.com/`, `https://api.deepseek.com/` | Somente quando o provedor de IA remoto correspondente é configurado e usado | O contexto minimizado da análise pode ser enviado; HTTPS é exigido por padrão. |
+| URL customizada de IA | Somente quando o operador configura um endpoint customizado | HTTP só é aceito para endpoint privado com `AI_ALLOW_PRIVATE_ENDPOINTS=true` e allowlist explícita. |
+| Host e porta SMTP configurados | Recuperação de senha ou notificações | `use_tls=true` usa STARTTLS; `use_tls=false` deixa o tráfego sem criptografia. |
+| `https://huggingface.co/`, `https://*.hf.co/` e `https://raw.githubusercontent.com/` | Download/atualização de pesos WebLLM no navegador | O modelo e o prompt local permanecem no cache/origem do navegador. |
+
+Para desligar somente a checagem automática de versão, defina
+`SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK=1` antes de iniciar o app. A opção não
+desliga cotações, calendário, IA, SMTP ou outras integrações. O botão manual na
+tela Sobre sempre permite uma consulta sob demanda.
+
 O app não envia automaticamente o banco SQLite completo, lançamentos completos,
 senhas, chave mestra ou histórico integral para um provedor de cotações ou IA.
 Ainda assim, o contexto minimizado enviado à IA remota pode conter agregados
@@ -250,6 +278,15 @@ testados periodicamente por uma restauração validada.
   oferece confidencialidade de trânsito.
 - Dado um usuário que consulte o aviso legal, quando avaliar o projeto, então
   encontra explicitamente a ausência de garantia e de auditoria independente.
+- Dado um operador que desabilite a checagem automática, quando o app iniciar,
+  então não há requisição ao endpoint de versão e a tela Sobre informa como
+  consultar manualmente.
+- Dado um usuário que acione **Verificar atualizações**, quando a consulta for
+  executada, então o app ignora o cache e exibe o resultado sem enviar dados
+  financeiros.
+- Dado um usuário que leia a tabela de endpoints, quando avaliar o tráfego,
+  então encontra os destinos públicos, os destinos configuráveis e as
+  condições de uso de cada integração.
 
 ## Fora de escopo
 
@@ -270,9 +307,12 @@ testados periodicamente por uma restauração validada.
   local/remota do Consultor. Fecha: critérios 2, 3 e 4.
 - [x] Passo 3 — Documentar fronteiras, limitações, boas práticas e o aviso de
   ausência de garantia/auditoria. Fecha: critérios 6 e 7.
+- [x] Passo 4 — Enumerar endpoints externos, documentar o opt-out da checagem de
+  versão e registrar a consulta manual na tela Sobre. Fecha: critérios 8, 9 e 10.
 
 ## Changelog
 
+- `1.2` — 2026-12-11 — Endereços externos foram enumerados; a checagem automática de versão ganhou opt-out por `SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK` e consulta manual na tela Sobre.
 - `1.1` — 2026-12-11 — Qualificadas as garantias de transporte: SMTP sem STARTTLS e IA privada por HTTP são exceções explícitas, restritas e não consideradas tráfego protegido.
 - `1.0` — 2026-12-11 — Criado o guia público de segurança e transparência de dados, com modelo de ameaças, fronteiras locais/remotas, cotações, IA, backups e aviso de ausência de garantia e auditoria independente.
 
