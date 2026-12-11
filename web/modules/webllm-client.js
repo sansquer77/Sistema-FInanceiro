@@ -1,4 +1,4 @@
-// spec: consultor/consultor v2.62 — serialização entre Tendências e Consultor
+// spec: consultor/consultor v2.65 — serialização entre Tendências e Consultor
 // WebLLM mantém runtime e pesos no Cache Storage privado da origem do navegador.
 export const DEFAULT_LOCAL_MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 const LOW_MEMORY_FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";
@@ -15,7 +15,7 @@ const SUPPORTED_MODEL_IDS = new Set([
   "Qwen2.5-3B-Instruct-q4f16_1-MLC",
   "Qwen3-4B-q4f16_1-MLC",
 ]);
-// spec: consultor/consultor v2.51 — critério 71; decisão em adr/0021-janela-contexto-local-consultor v0.2
+// spec: consultor/consultor v2.65 — critério 71; decisão em adr/0021-janela-contexto-local-consultor v0.2
 const CHAT_OPTIONS = { context_window_size: 4096 };
 export const LOCAL_MODEL_PREPARE_TIMEOUT_MS = 60_000;
 export const LOCAL_INFERENCE_TIMEOUT_MS = 90_000;
@@ -119,7 +119,7 @@ function withLocalGuard(operation, signal, timeoutMs) {
   });
 }
 
-// spec: consultor/consultor v2.51 — critério de perda do dispositivo GPU ("Device was lost")
+// spec: consultor/consultor v2.65 — critério de perda do dispositivo GPU ("Device was lost")
 const GPU_MEMORY_PATTERN = /(out of memory|memory allocation|device (was )?lost|insufficient memory|gpudevicelostinfo|gpu.*memory|bindingerror)/;
 
 function classifyInferenceError(error) {
@@ -311,7 +311,7 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
         await withWorkerGuard(workerEngine.reload(selectedModelId, CHAT_OPTIONS), worker);
         return workerEngine;
       } catch (workerError) {
-        // spec: consultor/consultor v2.52 — critério de preparo explícito do modelo local
+        // spec: consultor/consultor v2.65 — critério de preparo explícito do modelo local
         // Alguns navegadores podem expor WebGPU à página, mas falhar ao inicializar o Dedicated Worker.
         // A página é a primeira tentativa; o Worker permanece como fallback compatível.
         logInitializationFailure(selectedModelId, "worker", workerError);
@@ -369,7 +369,7 @@ async function ensureEngine(modelId, onProgress, { preferMainThread = true } = {
   return enginePromise;
 }
 
-// spec: consultor/consultor v2.62 — critérios 108 e 109
+// spec: consultor/consultor v2.65 — critérios 108 e 109
 // O engine é compartilhado por Tendências e Consultor, mas WebLLM não deve
 // receber duas gerações simultâneas no mesmo dispositivo WebGPU. A fila também
 // evita que o descarte de uma tentativa falha invalide a geração de outra tela.

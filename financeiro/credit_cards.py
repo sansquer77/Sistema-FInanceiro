@@ -323,7 +323,7 @@ def update_credit_card_transaction(user_id: int, transaction_id: str, data: dict
         ).fetchone()
         if not existing:
             raise CreditCardError("Lancamento do cartao nao encontrado.", HTTPStatus.NOT_FOUND)
-        # spec: cartoes v2.17 — criterio 33
+        # spec: cartoes/cartoes v2.30 — criterio 33
         # (a flag de media so e herdada da serie quando o payload nao a envia;
         #  ao editar um recorrente, o frontend envia o estado do checkbox explicitamente)
         if "use_average" not in data:
@@ -366,7 +366,7 @@ def update_credit_card_transaction(user_id: int, transaction_id: str, data: dict
             ),
         )
         replace_credit_card_transaction_tags(conn, normalized_id, tag_ids)
-        # spec: cartoes v2.17 — criterios 24, 34, 35 e 40
+        # spec: cartoes/cartoes v2.30 — criterios 24, 34, 35 e 40
         # (a cascata automatica so ocorre quando a flag de media muda no
         #  salvamento — ativada agora ou desmarcada — ou quando o usuario
         #  escolhe futuro no modal; serie com flag ativa mas inalterada e
@@ -410,7 +410,7 @@ def move_credit_card_transaction_invoice(user_id: int, transaction_id: str, dire
             """,
             (target_month, normalized_id, user_id),
         )
-        # spec: tendencias-saude-financeira v2.26 — critério 13
+        # spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critério 13
         # (registra movimento de fatura para detecção posterior de antecipação
         #  de parcelas no núcleo de tendências)
         create_operation_log_with_conn(
@@ -445,7 +445,7 @@ def update_future_card_series(
     tag_ids: list[int],
     force_apply_to_future: bool = False,
 ) -> None:
-    # spec: cartoes v2.17 — criterios 34, 35, 39 e 40
+    # spec: cartoes/cartoes v2.30 — criterios 34, 35, 39 e 40
     # (series recorrentes com use_average ativo no salvamento recalculam
     #  valores futuros pela media; demais series mantem apply_to_future)
     if not existing["series_id"]:
@@ -466,7 +466,7 @@ def update_future_card_series(
         """,
         (user_id, existing["series_id"], existing["id"], future_marker),
     ).fetchall()
-    # spec: cartoes v2.17 — criterios 34, 35 e 39
+    # spec: cartoes/cartoes v2.30 — criterios 34, 35 e 39
     # (quando use_average estiver ativo no salvamento, recalcula o valor da serie pela media)
     if force_apply_to_future and existing["series_kind"] == "recurring":
         average_amount = average_amount_for_recurring_description(
@@ -608,7 +608,7 @@ def set_credit_card_transaction_reconciled(user_id: int, transaction_id: str, re
 
 
 def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
-    # spec: cartoes v2.17 — criterios 7 e 169
+    # spec: cartoes/cartoes v2.30 — criterios 7 e 169
     # (pagamento integral debita o saldo total da fatura; pagamento parcial
     #  debita apenas o valor informado e o saldo restante e lancado na proxima
     #  fatura aberta como despesa "Saldo da fatura MM/AAAA" na categoria Emprestimos)
@@ -651,7 +651,7 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
             amount_cents = invoice_balance_cents(conn, user_id, card_id, invoice_month)
             if amount_cents <= 0:
                 raise CreditCardError("Nao ha valor em aberto para pagar nesta fatura.")
-            # spec: cartoes v2.17 — criterios 169 e 170
+            # spec: cartoes/cartoes v2.30 — criterios 169 e 170
             raw_amount = str(data.get("amount") or "").strip()
             if raw_amount:
                 try:
@@ -686,7 +686,7 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
                     ),
                 },
             )
-            # spec: relatorios/relatorios v2.23 — criterio 6
+            # spec: relatorios/relatorios v2.31 — criterio 6
             # (o retorno imediato tambem precisa identificar o pagamento agregado;
             #  o vinculo persistente sera gravado logo abaixo em credit_card_payments)
             payment_transaction["is_credit_card_payment"] = True
@@ -711,7 +711,7 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
             )
             carried_transaction = None
             if is_partial:
-                # spec: cartoes v2.17 — criterio 169
+                # spec: cartoes/cartoes v2.30 — criterio 169
                 # (saldo restante vira despesa na proxima fatura aberta, categoria
                 #  Emprestimos, descricao padrao "Saldo da fatura MM/AAAA")
                 remainder_cents = amount_cents - paid_cents
@@ -948,7 +948,7 @@ def normalize_card_repeat_count(value: object, series_kind: str) -> int | None:
     raw = str(value or "").strip()
     if not raw and series_kind == "installment":
         return None
-    # spec: cartoes v2.17 — critérios 21 e 22
+    # spec: cartoes/cartoes v2.30 — critérios 21 e 22
     # (recorrentes usam 120 ocorrencias automaticamente quando o campo nao e enviado;
     #  o campo nao e mais exibido no formulario, mas a API mantem compatibilidade)
     if series_kind == "recurring":
@@ -1037,7 +1037,7 @@ def build_card_transaction_occurrences(transaction: dict) -> list[dict]:
 
 
 def invoice_month_for_transaction_date(card, transaction_date: str) -> str:
-    # spec: cartoes v2.17 — secao "Regras": fatura calculada pela data do
+    # spec: cartoes/cartoes v2.30 — secao "Regras": fatura calculada pela data do
     # lancamento e pelo dia de fechamento (apos o fechamento, entra na proxima)
     parsed_date = date.fromisoformat(transaction_date)
     base_month = f"{parsed_date.year}-{parsed_date.month:02d}"
@@ -1053,7 +1053,7 @@ def open_invoice_month_for_transaction_date(conn, user_id: int, card, transactio
 
 
 def first_open_invoice_month(conn, user_id: int, card_id: int, invoice_month: str) -> str:
-    # spec: cartoes v2.17 — criterio 2 (secao "Regras": fatura calculada ja paga
+    # spec: cartoes/cartoes v2.30 — criterio 2 (secao "Regras": fatura calculada ja paga
     # deve avancar automaticamente para a proxima fatura aberta, sem perder o lancamento)
     candidate = invoice_month
     for _ in range(240):
@@ -1196,7 +1196,7 @@ def invoice_balance_cents(conn, user_id: int, card_id: int, invoice_month: str) 
 
 
 def ensure_invoice_is_open(conn, user_id: int, card_id: int, invoice_month: str) -> None:
-    # spec: cartoes v2.17 — secao "Regras": nao e permitido adicionar/editar
+    # spec: cartoes/cartoes v2.30 — secao "Regras": nao e permitido adicionar/editar
     # lancamentos diretamente em fatura ja paga (fechada)
     row = conn.execute(
         """

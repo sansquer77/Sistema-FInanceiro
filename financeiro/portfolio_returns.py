@@ -35,7 +35,7 @@ class PortfolioReturns:
         return str((Decimal(int(cents)) / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
     def get_portfolio_returns(self, user_id: int, force_refresh: bool = False, positions: list[dict] | None = None) -> dict:
-        # spec: rentabilidade-portfolio v2.9 — critérios 1 a 10
+        # spec: investimentos/rentabilidade-portfolio v2.9 — critérios 1 a 10
         # Rentabilidade mensal (em percentual) por moeda consolidada (BRL e USD),
         # comparada ao CDI e ao IPCA do mês. Últimos 12 meses, ou todos os meses
         # disponíveis quando a base é menor. Cada moeda é calculada na própria

@@ -77,13 +77,13 @@ class IsolatedDatabaseMixin(unittest.TestCase):
 
 class FundQuoteApplicationTest(IsolatedDatabaseMixin):
     def test_vwra_usd_resolves_to_london_yahoo_symbol(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — critério 53
+        # spec: investimentos/investimentos-portfolio v2.75 — critério 53
         self.assertEqual(yahoo_symbol({
             "asset_type": "stock", "asset_identifier": "VWRA", "currency": "USD",
         }), "VWRA.L")
 
     def test_manual_override_can_return_to_automatic_even_after_legacy_reclassification(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — critérios 51 e 52
+        # spec: investimentos/investimentos-portfolio v2.75 — critérios 51 e 52
         user = create_user("Alice", "alice@example.com", "correct-password")
         account = create_checking_account(user["id"], {
             "name": "Coinbase", "bank_name": "Coinbase", "account_type": "investment", "currency": "BRL",
@@ -110,7 +110,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(remaining, 0)
 
     def test_stablecoins_have_own_class_and_keep_account_quote_currency(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — critérios 49 e 50
+        # spec: investimentos/investimentos-portfolio v2.75 — critérios 49 e 50
         self.assertEqual(effective_asset_type("crypto", "USDC-BRL"), "stablecoin")
         self.assertEqual(effective_asset_type("crypto", "BTC-BRL"), "crypto")
         self.assertEqual(normalize_asset_identifier("USDT-USD", "stablecoin"), "USDT")
@@ -134,7 +134,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
 
 
     def test_fund_with_cnpj_brl_and_key_uses_mais_retorno_quote(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 9
+        # spec: usuario/preferencias-abas v0.11 — critério 9
         position = fund_position()
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value="mr-secret"),
@@ -153,7 +153,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(position["day_result_brl_cents"], 500)
 
     def test_private_pension_with_cnpj_uses_mais_retorno_quote(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — criterio previdencia-mais-retorno
+        # spec: investimentos/investimentos-portfolio v2.75 — criterio previdencia-mais-retorno
         position = {**fund_position(quantity="8", cnpj="46.422.299/0001-73"), "asset_type": "private_pension"}
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value="mr-secret"),
@@ -172,7 +172,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(position["day_result_cents"], 96)
 
     def test_fund_without_key_keeps_cost_and_pending_status(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 10
+        # spec: usuario/preferencias-abas v0.11 — critério 10
         position = fund_position()
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value=""),
@@ -186,7 +186,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(position["day_result_cents"], 0)
 
     def test_fund_without_cnpj_keeps_cost_value(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 10
+        # spec: usuario/preferencias-abas v0.11 — critério 10
         position = fund_position(cnpj="")
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value="mr-secret"),
@@ -199,7 +199,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(position["day_result_cents"], 0)
 
     def test_fund_in_non_brl_wallet_ignores_integration(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 12
+        # spec: usuario/preferencias-abas v0.11 — critério 12
         position = fund_position(currency="USD")
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value="mr-secret"),
@@ -211,7 +211,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(position["current_value_cents"], position["total_cost_cents"])
 
     def test_fund_api_failure_keeps_cost_with_friendly_message(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 11
+        # spec: usuario/preferencias-abas v0.11 — critério 11
         position = fund_position()
         error = PortfolioError("Cotacao do fundo indisponivel")
         with (
@@ -225,7 +225,7 @@ class FundQuoteApplicationTest(IsolatedDatabaseMixin):
         self.assertEqual(position["day_result_cents"], 0)
 
     def test_non_fund_assets_never_call_mais_retorno(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 12 (apenas posicoes fund sao afetadas)
+        # spec: usuario/preferencias-abas v0.11 — critério 12 (apenas posicoes fund sao afetadas)
         stock = {
             **fund_position(),
             "asset_type": "stock",
@@ -255,7 +255,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         return response_mock
 
     def test_sends_api_key_and_uses_latest_quote_with_previous_change(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 9 (cota mais recente e variacao do dia)
+        # spec: usuario/preferencias-abas v0.11 — critério 9 (cota mais recente e variacao do dia)
         payload = {
             "quotes": [
                 {"d": "2026-08-05", "c": 1.20},
@@ -280,7 +280,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertIn("Mais Retorno", quote["source"])
 
     def test_cnpj_formatted_is_normalized_to_digits_only(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — critério fundos-mais-retorno
+        # spec: investimentos/investimentos-portfolio v2.75 — critério fundos-mais-retorno
         # (API exige CNPJ sem pontos/barra; ex.: 46.422.299/0001-73 -> 46422299000173)
         self.assertEqual(
             mais_retorno_fund_identifier(fund_position(cnpj="46.422.299/0001-73")),
@@ -293,7 +293,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertEqual(mais_retorno_fund_identifier(fund_position(cnpj="")), "")
 
     def test_fetch_fund_quote_for_launch_form_returns_editable_unit_price_data(self) -> None:
-        # spec: lancamentos v3.33 — criterio cota-fundo-lancamento
+        # spec: lancamentos/lancamentos v3.56 — criterio cota-fundo-lancamento
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value="mr-secret"),
             mock.patch("financeiro.portfolio.fetch_mais_retorno_quote", return_value=fake_quote(
@@ -312,7 +312,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertEqual(quote["quote_source"], "Mais Retorno (46422299000173:fi)")
 
     def test_fetch_fund_quote_for_launch_form_requires_mais_retorno_key(self) -> None:
-        # spec: lancamentos v3.33 — criterio cota-fundo-lancamento
+        # spec: lancamentos/lancamentos v3.56 — criterio cota-fundo-lancamento
         with (
             mock.patch("financeiro.portfolio.load_mais_retorno_api_key", return_value=""),
             mock.patch("financeiro.portfolio.fetch_mais_retorno_quote", side_effect=AssertionError("nao deve chamar")),
@@ -323,7 +323,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertIn("Mais Retorno", error.exception.message)
 
     def test_float_quote_with_dot_decimal_separator_is_converted_to_cents(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 9 e investimentos-portfolio v2.49:
+        # spec: usuario/preferencias-abas v0.11 — critério 9 e investimentos-portfolio v2.49:
         # a API entrega o preco como numeral JSON (separador ".") — 1.601637 -> 160 centavos
         payload = {"quotes": [{"d": "2026-08-07", "c": 1.601637}]}
         with mock.patch("financeiro.portfolio.urlopen", return_value=self._response(payload)) as urlopen_mock:
@@ -332,7 +332,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertEqual(quote["date"], "2026-08-07")
 
     def test_quote_with_comma_string_is_normalized(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — critério fundos-mais-retorno
+        # spec: investimentos/investimentos-portfolio v2.75 — critério fundos-mais-retorno
         # (defesa caso a API retorne texto com virgula: "1,50" -> 150 centavos)
         payload = {"quotes": [{"d": "2026-08-07", "c": "1,50"}]}
         with mock.patch("financeiro.portfolio.urlopen", return_value=self._response(payload)):
@@ -340,14 +340,14 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertEqual(quote["price_cents"], 150)
 
     def test_empty_quotes_raises_friendly_error(self) -> None:
-        # spec: preferencias-abas v0.5 — critério 11 (resposta inesperada)
+        # spec: usuario/preferencias-abas v0.11 — critério 11 (resposta inesperada)
         with mock.patch("financeiro.portfolio.urlopen", return_value=self._response({"quotes": []})):
             with self.assertRaises(PortfolioError) as error:
                 fetch_mais_retorno_quote("12345678000199:fi", "mr-secret")
         self.assertEqual(error.exception.message, "Cotacao do fundo indisponivel")
 
     def test_no_quote_today_falls_back_to_recent_window(self) -> None:
-        # spec: investimentos/investimentos-portfolio v2.65 — critério fundos-mais-retorno
+        # spec: investimentos/investimentos-portfolio v2.75 — critério fundos-mais-retorno
         # (fim de semana/feriado: a data atual vem vazia e a consulta retroage 7 dias)
         today = datetime.now().strftime("%Y-%m-%d")
         start7 = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
@@ -368,7 +368,7 @@ class FetchMaisRetornoQuoteTest(IsolatedDatabaseMixin):
         self.assertEqual(quote["date"], last_quote_day)
 
     def test_quote_is_cached_until_end_of_day(self) -> None:
-        # spec: preferencias-abas v0.5 — regra de cache diario (ate o fim do dia corrente)
+        # spec: usuario/preferencias-abas v0.11 — regra de cache diario (ate o fim do dia corrente)
         ttl = seconds_until_end_of_day()
         self.assertGreater(ttl, 0)
         self.assertLessEqual(ttl, 24 * 60 * 60)

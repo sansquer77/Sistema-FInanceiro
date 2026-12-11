@@ -269,7 +269,7 @@ export function registerReportsView({
   }
 
   async function renderTagsReport() {
-    // spec: relatorios/relatorios v2.29 — relatório de tags agrupado por tag com
+    // spec: relatorios/relatorios v2.31 — relatório de tags agrupado por tag com
     // Receitas, Despesas, Saldo e Investimentos, separados por moeda.
     const requestId = ++tagsRequestId;
     const requestedMonth = state.reportMonth;
@@ -532,7 +532,7 @@ export function registerReportsView({
   }
 
   function focusPendingReportItem() {
-    // spec: relatorios/relatorios v2.29 — critério 39
+    // spec: relatorios/relatorios v2.31 — critério 39
     const focus = state.reportFocus;
     if (!focus || !["categories", "subcategories"].includes(state.reportTab)) return;
     const categoryId = String(focus.categoryId || "");

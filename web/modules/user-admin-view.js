@@ -176,7 +176,7 @@ export function registerUserAdminView(context) {
     const preset = currentAIPreset();
     const authType = elements.aiConfigAuthType?.value || preset?.auth_type || "bearer";
     const remoteProvider = ["openai", "anthropic", "google", "deepseek"].includes(elements.aiConfigProvider?.value);
-    // spec: tendencias-saude-financeira v2.26 — critério 2
+    // spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critério 2
     // Provedores remotos conhecidos sempre precisam expor a chave, ainda que
     // uma configuração anterior tenha deixado o seletor de autenticação em estado local.
     const requiresApiKey = remoteProvider || authType === "bearer";
@@ -185,7 +185,7 @@ export function registerUserAdminView(context) {
     setAIFieldVisibility(elements.aiConfigAuthTypeField, customProvider);
     setAIFieldVisibility(elements.aiConfigModelField, true);
     setAIFieldVisibility(elements.aiConfigApiKeyField, requiresApiKey);
-    // spec: tendencias-saude-financeira v2.27 — timeout visível também para provedores remotos predefinidos
+    // spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — timeout visível também para provedores remotos predefinidos
     setAIFieldVisibility(elements.aiConfigTimeoutField, customProvider || remoteProvider);
     setAIFieldVisibility(elements.aiConfigTemperatureField, customProvider);
     setAIFieldVisibility(elements.aiConfigMaxTokensField, customProvider);
@@ -228,7 +228,7 @@ export function registerUserAdminView(context) {
     }
   }
 
-  // spec: consultor/consultor v2.60 — critérios de sincronização do preparo em segundo plano
+  // spec: consultor/consultor v2.65 — critérios de sincronização do preparo em segundo plano
   function stopLocalModelStatusPolling() {
     if (localModelStatusPollTimer !== null) {
       clearTimeout(localModelStatusPollTimer);
@@ -323,7 +323,7 @@ export function registerUserAdminView(context) {
   async function handleLocalModelDownload() {
     setLocalModelControls({ loading: true });
     setLocalModelStatus("Iniciando o modelo local… o navegador pode levar alguns segundos para preparar o download.");
-    // spec: consultor/consultor v2.51 — critério de preparo explícito do modelo local
+    // spec: consultor/consultor v2.65 — critério de preparo explícito do modelo local
     // Safari pode bloquear a pintura enquanto cria um module worker pesado. Ceder um frame
     // deixa o estado de preparo visível antes de carregar o runtime do WebLLM.
     await waitForNextPaint();

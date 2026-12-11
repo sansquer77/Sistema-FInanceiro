@@ -14,7 +14,7 @@ def normalize_legacy_schema(conn: sqlite3.Connection) -> None:
     the candidate is promoted. It never opens connections, creates backups,
     renames files or sets the schema version.
     """
-    # spec: migracao-dados/migracao-banco-v2 v1.8 — critérios 3, 4, 7, 8 e 11
+    # spec: migracao-dados/migracao-banco-v2 v1.15 — critérios 3, 4, 7, 8 e 11
     # Order matters: later steps may depend on tables/columns ensured earlier.
     ensure_column(conn, "transactions", "category_id", "INTEGER REFERENCES categories(id)")
     ensure_column(conn, "transactions", "subcategory_id", "INTEGER REFERENCES subcategories(id)")
@@ -457,7 +457,7 @@ def ensure_secure_configs(conn: sqlite3.Connection) -> None:
 
 
 def ensure_consultor_schema(conn: sqlite3.Connection) -> None:
-    # spec: consultor/consultor v2.44 - criterio 23
+    # spec: consultor/consultor v2.65 - criterio 23
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS consultor_settings (

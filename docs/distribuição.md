@@ -230,7 +230,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
-- `2.20` — 2026-12-11 — A dependência transitiva `pefile`, usada pelo PyInstaller no Windows, passa a ser explicitamente fixada e hash-pinnada para que o `pip-audit` com `require-hashes` funcione em todos os runners.
+- `2.20` — 2026-12-11 — A dependência transitiva `pefile`, usada pelo PyInstaller no Windows, passa a ser explicitamente fixada e hash-pinnada para que o `pip-audit` com `require-hashes` funcione em todos os runners; ajuste exclusivo de empacotamento, sem alteração de `APP_VERSION`.
 - `2.19` — 2026-12-11 — O fallback administrativo do instalador macOS deixa de interpolar `APP_SOURCE` no shell privilegiado; o caminho passa como argumento ao AppleScript e é protegido com `quoted form of`, com teste de regressão contra injeção de comando. A correção integra a versão de produto `2.2.2`.
 - `2.18` — 2026-12-11 — `cryptography` é atualizado para `51.0.1` com hashes regenerados; a auditoria obrigatória de `requirements.txt` e `requirements-build.txt` passa a rodar em PRs, pushes, agenda semanal e antes dos três builds de release.
 - `2.17` — 2026-12-11 — Dependências runtime e de build foram declaradas em arquivos separados com versões fixadas; a documentação de operação passa a apontar para o inventário de endpoints e para a verificação manual de atualização.

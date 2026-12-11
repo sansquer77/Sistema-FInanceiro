@@ -393,7 +393,7 @@ def import_system_template(user_id: int, target: str, target_id: object, file_by
                             payload["subcategory"],
                             payload["type"],
                         )
-                    # spec: importacao/importacao-dados v1.16 — critérios 14 a 17
+                    # spec: importacao/importacao-dados v1.17 — critérios 14 a 17
                     if raw.get("_duplicate_action") == "ignore":
                         if not has_import_duplicate(
                             conn, user_id, "credit_card", int(target_id), payload["type"], payload["date"],
@@ -452,7 +452,7 @@ def import_system_template(user_id: int, target: str, target_id: object, file_by
                             payload["subcategory"],
                             payload["type"],
                         )
-                    # spec: importacao/importacao-dados v1.16 — critérios 14 a 17
+                    # spec: importacao/importacao-dados v1.17 — critérios 14 a 17
                     if raw.get("_duplicate_action") == "ignore":
                         if not has_import_duplicate(
                             conn, user_id, "account", int(target_id), payload["type"], payload["date"],
@@ -599,7 +599,7 @@ def apply_import_adjustment_to_row(row: dict, adjustment: dict) -> None:
         row[key] = "; ".join(value) if field == "tags" else value
 
 
-# spec: importacao/importacao-dados v1.16 — critérios 14 a 17
+# spec: importacao/importacao-dados v1.17 — critérios 14 a 17
 def learn_import_adjustment_from_row(
     conn,
     user_id: int,
@@ -661,7 +661,7 @@ def normalize_system_account_row(row: dict, account_id: object) -> dict:
     if payload["type"] == "transfer":
         payload["category"] = ""
         payload["subcategory"] = ""
-        # spec: importacao/importacao-dados v1.16 — regras de repetição
+        # spec: importacao/importacao-dados v1.17 — regras de repetição
         # (transferencias e cambio sao sempre avulsos, mesmo se a linha trouxer repeticao)
         payload["series_kind"] = "single"
         payload["installment_count"] = None
@@ -687,7 +687,7 @@ def normalize_system_card_row(row: dict, card_id: object) -> dict:
 
 
 def normalize_system_series(row: dict) -> dict:
-    # spec: importacao/importacao-dados v1.16 — regras de repetição
+    # spec: importacao/importacao-dados v1.17 — regras de repetição
     # (avulso padrao; parcelado exige parcelas 2-120; recorrente exige frequencia;
     #  media so se aplica a recorrentes)
     series_kind = SERIES_KIND_ALIASES.get(normalize_key(row.get("repeticao") or row.get("series_kind")), "single")
@@ -810,7 +810,7 @@ def import_legacy_transactions(
                 transaction["tags"] = tags
                 duplicate_action = raw.get("_duplicate_action")
                 if duplicate_action == "ignore":
-                    # spec: importacao/importacao-dados v1.16 — critério 43
+                    # spec: importacao/importacao-dados v1.17 — critério 43
                     if not get_import_duplicate_candidates(
                         conn, user_id, "account", normalized_account_id, transaction["type"], transaction["date"],
                         transaction["amount_cents"], transaction["category"], transaction["subcategory"],
@@ -1193,7 +1193,7 @@ def resolve_import_classification(conn, user_id: int, transaction: dict) -> tupl
     return group, category, subcategory, tags
 
 
-# spec: importacao/importacao-dados v1.16 — critério 33
+# spec: importacao/importacao-dados v1.17 — critério 33
 def validate_reviewed_classification(
     conn,
     user_id: int,
@@ -1246,7 +1246,7 @@ def validate_reviewed_classification(
     return category["group_type"], category["name"], matched_subcategory
 
 
-# spec: importacao/importacao-dados v1.16 — critérios 34 e 38
+# spec: importacao/importacao-dados v1.17 — critérios 34 e 38
 def get_import_duplicate_candidates(
     conn,
     user_id: int,
@@ -1362,7 +1362,7 @@ def has_import_duplicate(
     return any(candidate["id"] == normalized_id for candidate in candidates)
 
 
-# spec: importacao/importacao-dados v1.16 — critérios 35 a 37
+# spec: importacao/importacao-dados v1.17 — critérios 35 a 37
 def replace_duplicate_import(
     conn,
     user_id: int,

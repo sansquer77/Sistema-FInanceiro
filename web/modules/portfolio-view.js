@@ -317,7 +317,7 @@ export function registerPortfolioView({
   function resetPortfolioAssetForm() {
     portfolioAssetForm.reset();
     portfolioAssetForm.elements.id.value = "";
-    // spec: investimentos-portfolio v2.64 — criterio 48
+    // spec: investimentos/investimentos-portfolio v2.75 — criterio 48
     portfolioAssetForm.elements.exchange_rate_to_brl.value = "";
     portfolioAssetFormTitle.textContent = "Ativo em carteira";
     deletePortfolioAssetButton.hidden = true;
@@ -1400,12 +1400,12 @@ export function registerPortfolioView({
     `;
   }
 
-  // spec: investimentos-portfolio v2.64 — criterio 47
+  // spec: investimentos/investimentos-portfolio v2.75 — criterio 47
   function portfolioEmergencyShieldIcon() {
     return '<svg class="portfolio-emergency-shield" viewBox="0 0 24 24" width="12" height="12" role="img" aria-label="Reserva de emergência" title="Reserva de emergência" fill="currentColor"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>';
   }
 
-  // spec: objetivos-financeiros v0.24 — critérios 36 e 58
+  // spec: objetivos-financeiros/objetivos-financeiros v0.26 — critérios 36 e 58
   function portfolioGoalFlagIcon() {
     return '<svg class="portfolio-goal-flag" viewBox="0 0 24 24" width="12" height="12" role="img" aria-label="Vinculado a objetivo" title="Vinculado a objetivo" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg>';
   }

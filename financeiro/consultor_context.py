@@ -16,7 +16,7 @@ MARKET_DATA_SOURCES = (
 LOGGER = logging.getLogger(__name__)
 
 
-# spec: consultor/consultor v2.53 — contexto do período, orçamento e ausência de dados
+# spec: consultor/consultor v2.65 — contexto do período, orçamento e ausência de dados
 def build_ralos_context(user_id: int, *, month: object | None, period_window: str) -> dict:
     from financeiro.trends import calculate_trends
 
@@ -91,7 +91,7 @@ def build_currency_exposure_context(user_id: int, *, portfolio_positions: list[d
 
 
 def build_portfolio_analysis_context(user_id: int, *, portfolio_positions: list[dict] | None = None) -> dict:
-    # spec: consultor/consultor v2.44 - criterio 30
+    # spec: consultor/consultor v2.65 - criterio 30
     from financeiro.financial_health import calculate_financial_health_score
 
     positions = _load_portfolio_positions(user_id, portfolio_positions)
@@ -118,7 +118,7 @@ def build_financial_commitments_context(
     user_id: int, positions: list[dict], *, goals: list[dict] | None = None
 ) -> dict:
     """Agrega objetivos e dívidas sem expor nomes, IDs ou compensar moedas."""
-    # spec: consultor/consultor v2.44 - critérios 40 e 41
+    # spec: consultor/consultor v2.65 - critérios 40 e 41
     from financeiro.financial_goals import list_financial_goals
     from financeiro.loans import list_loans
 
@@ -226,7 +226,7 @@ def build_score_context(
     }
 
 
-# spec: consultor/consultor v2.44 — critérios 8 e 10
+# spec: consultor/consultor v2.65 — critérios 8 e 10
 def build_score_evolution_context(
     user_id: int,
     *,
@@ -266,7 +266,7 @@ def build_score_evolution_context(
             "score_total": int(score.get("score_total") or 0),
             "level": score.get("nivel"),
             "insufficient_data": bool(score.get("dados_insuficientes")),
-            # spec: consultor/consultor v2.55 — definição dos pilares uma vez por janela
+            # spec: consultor/consultor v2.65 — definição dos pilares uma vez por janela
             "pillars": _compact_score_pillars(pillars),
         })
     return {
@@ -349,7 +349,7 @@ def build_maturities_context(
     cashflow = maturity_cashflow
     reserved_identities = _goal_reserved_investment_identities(user_id, goals=goals)
     for asset in maturity_assets:
-        # spec: consultor/consultor v2.44 — critério 40
+        # spec: consultor/consultor v2.65 — critério 40
         from financeiro.financial_goals import investment_asset_identity
         position = next((item for item in positions
                          if str(item.get("source_id") or item.get("id")) == str(asset.get("position_id"))), None)
@@ -528,7 +528,7 @@ def format_brl_cents(value: object) -> str:
 
 def add_money_displays(value, *, path: str = "$"):
     """Adiciona a todo campo *_cents seu equivalente *_display, inclusive aninhado."""
-    # spec: consultor/consultor v2.44 — critério 39
+    # spec: consultor/consultor v2.65 — critério 39
     if isinstance(value, list):
         return [add_money_displays(item, path=f"{path}[{index}]") for index, item in enumerate(value)]
     if not isinstance(value, dict):
@@ -668,7 +668,7 @@ def compact_maturities(rows: list[dict], *, limit: int = 12) -> list[dict]:
 def compact_destination_context(context: dict) -> dict:
     """Remove redundâncias do card de vencimentos antes da inferência.
 
-    # spec: consultor/consultor v2.50 — critérios 461 a 463
+    # spec: consultor/consultor v2.65 — critérios 461 a 463
     O backend calcula o contexto completo, mas cada vencimento mantém somente os dados
     que mudam a decisão, e a projeção usa uma linha do tempo por data em vez de repetir
     a mesma informação em projeção mensal, eventos e lista de faturas. O mesmo payload
@@ -901,7 +901,7 @@ def compact_portfolio_group_rows(
 def compact_portfolio_context(context: dict) -> dict:
     """Retém apenas os agregados necessários para interpretar a carteira.
 
-    # spec: consultor/consultor v2.54 — contexto compacto de carteira para IA local e remota
+    # spec: consultor/consultor v2.65 — contexto compacto de carteira para IA local e remota
     O backend calcula a carteira completa antes desta etapa. O contrato final usa somente
     valores exibíveis, limita grupos e conserva o total dos grupos omitidos; assim o mesmo
     payload reduzido é enviado para a IA local e para o fallback remoto.

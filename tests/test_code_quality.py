@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -17,6 +19,14 @@ REVIEWED_OVERSIZED_MODULES = {
     "financeiro/trends.py": 1519,
     "web/modules/portfolio-view.js": 1692,
     "web/modules/reports-view.js": 1336,
+}
+# Monitored modules remain above the heuristic signal without requiring an
+# immediate extraction. The gate fails only if they grow past this reviewed
+# baseline, which makes the user's requested monitoring explicit.
+MONITORED_OVERSIZED_MODULES = {
+    # Current baseline is 1,228 lines; allow moderate growth before requiring
+    # a new responsibility review.
+    "web/modules/cards-view.js": 1300,
 }
 MODULE_SIZE_REVIEW_THRESHOLD = 1200
 
@@ -119,11 +129,20 @@ class CodeQualityContractTest(unittest.TestCase):
 
         self.assertLessEqual(
             set(oversized),
-            set(REVIEWED_OVERSIZED_MODULES),
+            set(REVIEWED_OVERSIZED_MODULES) | set(MONITORED_OVERSIZED_MODULES),
             "Módulo acima do limite sem revisão registrada: "
-            + ", ".join(sorted(set(oversized) - set(REVIEWED_OVERSIZED_MODULES))),
+            + ", ".join(
+                sorted(
+                    set(oversized)
+                    - set(REVIEWED_OVERSIZED_MODULES)
+                    - set(MONITORED_OVERSIZED_MODULES)
+                )
+            ),
         )
-        for relative, expected_line_count in REVIEWED_OVERSIZED_MODULES.items():
+        for relative, expected_line_count in {
+            **REVIEWED_OVERSIZED_MODULES,
+            **MONITORED_OVERSIZED_MODULES,
+        }.items():
             path = REPOSITORY_ROOT / relative
             if not path.is_file():
                 self.fail(f"Módulo revisado não encontrado: {relative}")
@@ -131,8 +150,62 @@ class CodeQualityContractTest(unittest.TestCase):
             self.assertLessEqual(
                 current_line_count,
                 expected_line_count,
-                f"{relative} cresceu além do tamanho revisado; reavalie suas responsabilidades.",
+                f"{relative} cresceu além da linha-base revisada/monitorada; reavalie suas responsabilidades.",
             )
+
+    def test_spec_citations_match_current_versions_and_canonical_paths(self) -> None:
+        spec_metadata = {}
+        for path in (REPOSITORY_ROOT / "docs/specs").glob("*.md"):
+            source = path.read_text(encoding="utf-8")
+            area_match = re.search(r"^area:\s*([^\s]+)", source, re.MULTILINE)
+            version_match = re.search(r"^versao:\s*([^\s]+)", source, re.MULTILINE)
+            if area_match and version_match:
+                spec_metadata[path.stem] = (area_match.group(1), version_match.group(1))
+
+        citation_pattern = re.compile(
+            r"spec:\s*(?P<target>[A-Za-z0-9_./-]+)\s+v(?P<version>[0-9]+(?:\.[0-9]+)*)"
+        )
+        errors = []
+        for root in (REPOSITORY_ROOT / "financeiro", REPOSITORY_ROOT / "web", REPOSITORY_ROOT / "tests"):
+            for path in root.rglob("*"):
+                if path.suffix not in {".py", ".js", ".ts"}:
+                    continue
+                source = path.read_text(encoding="utf-8", errors="ignore")
+                for match in citation_pattern.finditer(source):
+                    raw_target = match.group("target").rstrip("/")
+                    target = raw_target.removeprefix("docs/specs/").rsplit("/", 1)[-1]
+                    target = target.removesuffix(".md")
+                    metadata = spec_metadata.get(target)
+                    if metadata is None:
+                        errors.append(f"{path}: spec não encontrada para {raw_target}")
+                        continue
+                    area, expected_version = metadata
+                    expected_target = f"{area}/{target}"
+                    if raw_target != expected_target or match.group("version") != expected_version:
+                        errors.append(
+                            f"{path}: {raw_target} v{match.group('version')} "
+                            f"(esperado {expected_target} v{expected_version})"
+                        )
+        self.assertEqual(errors, [], "Citações de specs fora de sincronia:\n" + "\n".join(errors))
+
+    def test_generated_python_bytecode_is_not_tracked(self) -> None:
+        result = subprocess.run(
+            ["git", "ls-files"],
+            cwd=REPOSITORY_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        tracked_generated = [
+            line
+            for line in result.stdout.splitlines()
+            if line.endswith(".pyc") or "/__pycache__/" in line
+        ]
+        self.assertEqual(
+            tracked_generated,
+            [],
+            "Bytecode Python não deve ser versionado: " + ", ".join(tracked_generated),
+        )
 
     def test_quality_spec_references_the_architectural_cleanup_specs(self) -> None:
         spec = (REPOSITORY_ROOT / "docs/qualidade-codigo.md").read_text(encoding="utf-8")

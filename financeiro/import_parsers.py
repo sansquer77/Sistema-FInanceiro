@@ -51,7 +51,7 @@ HEADER_ALIASES = {
 
 
 def parse_xlsx_rows(file_bytes: bytes, sheet_name: str) -> list[list[str]]:
-    # spec: importacao/importacao-dados v1.16 — limites de segurança do contêiner e da worksheet
+    # spec: importacao/importacao-dados v1.17 — limites de segurança do contêiner e da worksheet
     try:
         validate_xlsx_file(file_bytes)
         with zipfile.ZipFile(BytesIO(file_bytes)) as archive:

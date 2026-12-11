@@ -2,8 +2,8 @@
 tipo: adr
 area: meta
 status: implementado
-versao: 1.0
-atualizado: 2026-06-29
+versao: 1.1
+atualizado: 2026-12-11
 relacionados:
   - "[[arquitetura]]"
   - "[[specs/frontend-modularizacao]]"
@@ -15,7 +15,7 @@ aliases: ["ADR-0002", "ES Modules nativos"]
 # ADR-0002 — Modularização do frontend em ES Modules nativos
 
 > [!info] Status
-> **implementado** · tipo: `adr` · atualizado em 2026-06-29
+> **implementado** · tipo: `adr` · atualizado em 2026-12-11
 
 ## Contexto
 
@@ -60,3 +60,7 @@ Responsabilidades separadas por tipo de módulo:
 - [[specs/frontend-modularizacao]]
 - [[arquitetura]]
 - [[adr/0001-stack-local-sem-framework]]
+
+## Changelog
+
+- `1.1` — 2026-12-11 — Normalizada a estrutura do ADR com seção de Changelog; a decisão técnica permanece inalterada.

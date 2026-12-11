@@ -630,7 +630,7 @@ function hasEstimate(value) {
   return value !== null && value !== undefined && Number.isFinite(Number(value));
 }
 
-// spec: simulacoes/efeito-borboleta v2.16 — critérios 32–33
+// spec: simulacoes/efeito-borboleta v2.17 — critérios 32–33
 function renderStudyResult(host, headline, summary, metrics, primaryMessage = "") {
   const keyMetrics = metrics.filter(([label]) => label !== "Premissa CDI" && label !== "Limitações");
   const notes = metrics.filter(([label]) => label === "Premissa CDI" || label === "Limitações");

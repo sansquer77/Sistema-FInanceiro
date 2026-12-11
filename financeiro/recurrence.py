@@ -12,7 +12,7 @@ MONTHLY_RECURRENCE_FREQUENCIES = frozenset({"monthly"})
 
 
 def add_recurrence(start_date: date, frequency: str, index: int) -> date:
-    # spec: lancamentos v3.40 — critério 73
+    # spec: lancamentos/lancamentos v3.56 — critério 73
     if frequency == "daily":
         return start_date + timedelta(days=index)
     if frequency == "weekly":

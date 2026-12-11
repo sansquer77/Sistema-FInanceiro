@@ -2,8 +2,8 @@
 tipo: adr
 area: landing-page
 status: implementado
-versao: 1.2
-atualizado: 2026-08-03
+versao: 1.3
+atualizado: 2026-12-11
 relacionados:
   - "[[../specs/landing-page]]"
   - "[[0002-modularizacao-frontend]]"
@@ -15,7 +15,7 @@ aliases: ["ADR-0007", "Landing Page institucional em repositório separado"]
 # ADR-0007 — Landing Page institucional em repositório separado
 
 > [!info] Status
-> **implementado** · tipo: `adr` · atualizado em 2026-08-03 · relacionados: [[../specs/landing-page]], [[0002-modularizacao-frontend]], [[../distribuição]]
+> **implementado** · tipo: `adr` · atualizado em 2026-12-11 · relacionados: [[../specs/landing-page]], [[0002-modularizacao-frontend]], [[../distribuição]]
 
 ## Contexto
 
@@ -72,3 +72,7 @@ O diretório legado `landing-page/` foi removido deste repositório do app princ
 - [[../specs/landing-page]]
 - [[0002-modularizacao-frontend]]
 - [[../distribuição]]
+
+## Changelog
+
+- `1.3` — 2026-12-11 — Normalizada a estrutura do ADR com seção de Changelog; a decisão de manter a landing page em repositório separado permanece inalterada.

@@ -980,7 +980,7 @@ const cockpitView = registerCockpitView({
   portfolioMaturityAlerts: () => portfolioView.portfolioMaturityAlerts(),
   goToPortfolio: () => showModule("portfolio"),
   onNavigateToTransaction: (transactionId, accountId, date) => {
-    // spec: cockpit-calendario v0.9 — critério 17
+    // spec: cockpit/cockpit-calendario v0.9 — critério 17
     state.transactionHighlightId = String(transactionId);
     if (accountId && state.accounts.some((account) => String(account.id) === String(accountId))) {
       state.selectedAccountId = String(accountId);
@@ -1000,7 +1000,7 @@ const cockpitView = registerCockpitView({
     state.portfolioHighlightId = String(positionId);
     showModule("portfolio");
   },
-  // spec: frontend/frontend-modularizacao v4.41 — critério 6
+  // spec: frontend/frontend-modularizacao v4.80 — critério 6
   onNavigateToLimits: async (month) => {
     if (isValidMonthValue(month)) state.limitMonth = month;
     await loadSpendingLimits();
@@ -2022,7 +2022,7 @@ function renderManagementViews() {
 }
 
 function renderCockpit() {
-  // spec: seguranca/seguranca-autenticacao v1.9 — critério 21
+  // spec: seguranca/seguranca-autenticacao v2.1 — critério 21
   if (!state.user) {
     return;
   }

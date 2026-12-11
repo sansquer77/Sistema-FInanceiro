@@ -2,8 +2,8 @@
 tipo: adr
 area: meta
 status: implementado
-versao: 1.0
-atualizado: 2026-06-29
+versao: 1.1
+atualizado: 2026-12-11
 relacionados:
   - "[[arquitetura]]"
   - "[[adr/0003-sqlite-fonte-de-verdade]]"
@@ -14,7 +14,7 @@ aliases: ["ADR-0001", "Sem framework web"]
 # ADR-0001 — Stack local sem framework web
 
 > [!info] Status
-> **implementado** · tipo: `adr` · atualizado em 2026-06-29
+> **implementado** · tipo: `adr` · atualizado em 2026-12-11
 
 ## Contexto
 
@@ -49,3 +49,7 @@ Usar **servidor HTTP puro em Python 3** (biblioteca padrão, sem Flask/FastAPI/D
 
 - [[arquitetura]]
 - [[adr/0003-sqlite-fonte-de-verdade]]
+
+## Changelog
+
+- `1.1` — 2026-12-11 — Normalizada a estrutura do ADR com seção de Changelog; a decisão técnica permanece inalterada.
