@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.20
+versao: 2.21
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.20` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.21` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -49,6 +49,7 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 | `Sistema Financeiro - Distribuicao/MacOS/` | diretorio | Template do pacote macOS. Deve conter somente instalador, README, script de hosts, launcher de rede e bundle `.app` portatil. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/` | diretorio | Template macOS versionado; o workflow adiciona aqui o runtime `SistemaFinanceiro/` durante a geração do pacote. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app` | bundle macOS | Template do app instalado em `/Applications`. Deve usar launcher portatil para `~/Documents/Sistema Financeiro`. |
+| `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/Info.plist` | metadado-fonte versionado | Identifica o executável `launcher` e o tipo do bundle `APPL`; deve permanecer no template mesmo quando os binários do bundle forem gerados no CI. |
 | `requirements.txt` | dependencias runtime | Versoes fixadas para executar o código-fonte, incluindo `certifi` e `cryptography`. |
 | `requirements-build.txt` | dependencias de CI | Conjunto fixado usado para gerar os runtimes PyInstaller nas três plataformas. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/SistemaFinanceiro/` | diretorio gerado | Saida one-folder do PyInstaller para macOS. Deve existir no zip final, mas nao deve ser versionada no repositório. |
@@ -103,6 +104,7 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - O pacote macOS tambem deve conter `Sistema Financeiro.app` dentro de `MacOS/Aplicativo/`.
 - O bundle `Sistema Financeiro.app` dentro da distribuicao macOS deve usar launcher portatil baseado em `$HOME/Documents/Sistema Financeiro`, chamando `SistemaFinanceiro/SistemaFinanceiro` e nao caminhos absolutos da maquina de desenvolvimento.
 - A fonte canônica do launcher macOS é `launcher.c`; os binários dentro de `Sistema Financeiro.app/Contents/MacOS/` são gerados no CI e não devem ser versionados.
+- O `Contents/Info.plist` é metadado-fonte do template e deve ser versionado; a geração do launcher no CI não pode deixar o bundle sem a identificação de `CFBundleExecutable`.
 - O workflow macOS deve compilar o launcher como binário universal `arm64` + `x86_64`, validando as duas arquiteturas com `lipo` antes de compactar o pacote.
 - Scripts e documentos operacionais do mantenedor não devem ser distribuídos nem versionados quando contiverem caminhos, IPs, volumes, usuários SSH ou aliases privados.
 - O launcher do app e `MacOS/Instalar Sistema Financeiro.command` devem ter permissao de execucao.
@@ -193,6 +195,7 @@ Arquivos e diretorios afetados:
 - Dado qualquer pacote gerado, quando o usuario abrir o README de instalacao na raiz da plataforma, entao encontra secoes separadas para execucao local e execucao em rede.
 - Dado qualquer pacote gerado, quando inspecionado, entao nao existe `Aplicativo/README.md` de desenvolvimento.
 - Dado o pacote macOS instalado, quando o usuario executa `Abrir Sistema Financeiro na Rede.command`, entao o app sobe em `0.0.0.0`, mostra uma URL com o IP local detectado e permite acesso de outros dispositivos da mesma rede.
+- Dado o template do bundle macOS, quando o workflow compila o launcher, então `Contents/Info.plist` permanece presente e declara `CFBundleExecutable` como `launcher`.
 - Dado um caminho de origem do bundle que contenha apóstrofo ou aspas, quando a cópia administrativa do instalador macOS for executada, então o caminho será tratado como um único argumento e nenhum trecho dele será interpretado como comando.
 - Dado o pacote Windows instalado, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o launcher seleciona um IPv4 ativo, propaga a mesma URL para `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`, sobe em `0.0.0.0` e permite acesso de outros dispositivos da mesma rede.
 - Dado um Windows sem IPv4 elegivel para LAN, quando o usuario executa o atalho `Sistema Financeiro Rede`, entao o launcher informa o problema e nao inicia silenciosamente um servidor local com URL de rede invalida.
@@ -230,6 +233,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.21` — 2026-12-11 — Preserva `Contents/Info.plist` como metadado-fonte versionado do bundle macOS; os binários continuam sendo gerados no CI e o ajuste não altera `APP_VERSION`.
 - `2.20` — 2026-12-11 — A dependência transitiva `pefile`, usada pelo PyInstaller no Windows, passa a ser explicitamente fixada e hash-pinnada para que o `pip-audit` com `require-hashes` funcione em todos os runners; ajuste exclusivo de empacotamento, sem alteração de `APP_VERSION`.
 - `2.19` — 2026-12-11 — O fallback administrativo do instalador macOS deixa de interpolar `APP_SOURCE` no shell privilegiado; o caminho passa como argumento ao AppleScript e é protegido com `quoted form of`, com teste de regressão contra injeção de comando. A correção integra a versão de produto `2.2.2`.
 - `2.18` — 2026-12-11 — `cryptography` é atualizado para `51.0.1` com hashes regenerados; a auditoria obrigatória de `requirements.txt` e `requirements-build.txt` passa a rodar em PRs, pushes, agenda semanal e antes dos três builds de release.

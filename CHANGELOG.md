@@ -45,6 +45,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
   binário pré-compilado ou caminhos pessoais no repositório; a documentação
   operacional privada fica localmente ignorada e os guias públicos usam
   placeholders.
+- O template macOS mantém `Contents/Info.plist` versionado para identificar o
+  executável `launcher`; somente os binários gerados do bundle continuam fora
+  do repositório.
 - A checagem automática de versão pode ser desabilitada com
   `SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK=1`; a tela Sobre mantém uma ação
   manual que ignora o cache.

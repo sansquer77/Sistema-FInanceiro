@@ -11,6 +11,7 @@ WINDOWS_LAUNCHER = ROOT / "Sistema Financeiro - Distribuicao" / "Windows" / "Apl
 WINDOWS_HOSTS = ROOT / "Sistema Financeiro - Distribuicao" / "Windows" / "configurar_windows.ps1"
 MACOS_HOSTS = ROOT / "Sistema Financeiro - Distribuicao" / "MacOS" / "configurar_mac.sh"
 MACOS_INSTALLER = ROOT / "Sistema Financeiro - Distribuicao" / "MacOS" / "Instalar Sistema Financeiro.command"
+MACOS_INFO_PLIST = ROOT / "Sistema Financeiro - Distribuicao" / "MacOS" / "Aplicativo" / "Sistema Financeiro.app" / "Contents" / "Info.plist"
 MACOS_LAUNCHER_SOURCE = ROOT / "launcher.c"
 MACOS_WORKFLOW = ROOT / ".github" / "workflows" / "build-macos.yml"
 
@@ -70,6 +71,13 @@ class NetworkDistributionTests(unittest.TestCase):
         self.assertIn("-arch x86_64", workflow)
         self.assertIn("lipo -info", workflow)
         self.assertIn("Contents/MacOS/launcher", workflow)
+
+    def test_macos_bundle_template_preserves_launcher_metadata(self):
+        source = MACOS_INFO_PLIST.read_text(encoding="utf-8")
+        self.assertIn("<key>CFBundleExecutable</key>", source)
+        self.assertIn("<string>launcher</string>", source)
+        self.assertIn("<key>CFBundlePackageType</key>", source)
+        self.assertIn("<string>APPL</string>", source)
 
     def test_macos_installer_passes_source_as_quoted_applescript_argument(self):
         source = MACOS_INSTALLER.read_text(encoding="utf-8")
