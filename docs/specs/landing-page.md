@@ -2,8 +2,8 @@
 tipo: spec
 area: landing-page
 status: implementado
-versao: 2.1
-atualizado: 2026-08-09
+versao: 2.2
+atualizado: 2026-12-11
 relacionados:
   - "[[sobre-app]]"
   - "[[../design/design-system|Design System]]"
@@ -15,7 +15,7 @@ aliases: ["Landing Page do Produto", "Site Institucional de Apresentação"]
 # Landing Page do Produto e Showcase Visual
 
 > [!info] Status
-> **implementado** · área: `landing-page` · atualizado em 2026-08-09 · relacionados: [[sobre-app]], [[../design/design-system|Design System]], [[../adr/0007-landing-page-institucional-isolada|ADR-0007]]
+> **implementado** · área: `landing-page` · atualizado em 2026-12-11 · relacionados: [[sobre-app]], [[../design/design-system|Design System]], [[../adr/0007-landing-page-institucional-isolada|ADR-0007]]
 
 ### Problema
 
@@ -79,7 +79,7 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 - A seção “Como começar” deve orientar o visitante por módulos em linguagem didática, explicando a lógica de uso do app sem substituir a documentação completa.
 - A orientação de Portfólio deve deixar claro que o ativo representa a posição cadastrada, enquanto aportes e resgates posteriores são registrados pelos lançamentos da conta para preservar histórico, saldo e relatórios.
 - A seção de downloads deve indicar que o app é gratuito e apontar para pacotes oficiais publicados em GitHub Releases do repositório do app principal.
-- A seção de downloads deve buscar a release mais recente do repositório `sansquer77/Sistema-FInanceiro` em Server Component do Next.js com `fetch(..., { next: { revalidate: 3600 } })`, sem token, backend próprio ou chamada por visitante no client.
+- A seção de downloads deve buscar a release mais recente do repositório `sansquer77/Sistema-Financeiro` em Server Component do Next.js com `fetch(..., { next: { revalidate: 3600 } })`, sem token, backend próprio ou chamada por visitante no client.
 - A seção de downloads deve exibir “Versão mais recente: <tag>” e botões “Baixar para Windows”, “Baixar para macOS” e “Baixar para Linux”, mapeando assets da release por nome/plataforma.
 - Cada botão de download deve exibir um símbolo visual do sistema operacional correspondente, preservando leitura profissional e acessibilidade textual.
 - A seção de downloads não deve exibir link textual separado para notas da versão; a navegação principal deve permanecer concentrada nos botões de download por plataforma.
@@ -151,6 +151,7 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 
 ### Changelog
 
+- `2.2` — 2026-12-11 — Atualizado o identificador do repositório do app para `sansquer77/Sistema-Financeiro` após a correção da capitalização no GitHub.
 - `2.1` — 2026-08-09 — Landing passa a destacar o Portfólio conectado, citando Yahoo Finance, CoinGecko, BACEN/SGS e a integração opcional com Mais Retorno para fundos.
 - `2.0` — 2026-08-09 — Atualizada a vitrine visual da landing com screenshots demonstrativos de APIs, Consultor, Tendências, Análise do Portfólio e Demonstrativos gerados a partir de instância temporária anonimizada.
 - `1.9` — 2026-08-06 — Status e posição ajustados no Map of Content (`docs/README.md`): movida para a seção de specs implementadas, área `Institucional`.

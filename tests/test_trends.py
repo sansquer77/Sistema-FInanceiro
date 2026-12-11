@@ -896,6 +896,14 @@ class TrendsCalculationTest(unittest.TestCase):
         self.assertIn("Assinaturas e serviços recorrentes", result["resumo_local"])
         self.assertIn("R$ 1.800,00", result["resumo_local"])
 
+        details = result["assinaturas_detalhadas"]
+        self.assertEqual(details["total_mensal_cents"], 180_000)
+        self.assertEqual(details["estimativa_anual_cents"], 2_160_000)
+        self.assertEqual({item["servico"] for item in details["itens"]}, {"Netflix", "Disney+", "Spotify", "Celular"})
+        celular = next(item for item in details["itens"] if item["servico"] == "Celular")
+        self.assertEqual(celular["confianca"], "alta")
+        self.assertEqual(celular["origens"][0]["tipo"], "conta")
+
     def test_multi_currency_warning(self) -> None:
         # spec: tendencias-saude-financeira v2.23 — critério 27
         user = create_user("T9", "t9@example.com", "strong-password")
@@ -960,6 +968,13 @@ class TrendsRouteTest(unittest.TestCase):
         else:
             stack.enter_context(mock.patch.object(app.AppHandler, "require_user", return_value=user))
         return stack
+
+    def _enable_ai_remote(self, user_id: int) -> None:
+        from financeiro.ai_execution import save_ai_execution_settings
+        save_ai_execution_settings(user_id, {
+            "execution_priority": "somente_remota",
+            "data_access_consent": True,
+        })
 
     def test_financial_health_trends_requires_session_user(self) -> None:
         # spec: tendencias-saude-financeira v2.23 — critério 28
@@ -1096,6 +1111,7 @@ class TrendsRouteTest(unittest.TestCase):
             "model": "llama",
             "auth_type": "none",
         })
+        self._enable_ai_remote(user["id"])
 
         handler = self._handler("/api/financial-health-trends/ai-summary", user=user, body={"month": "2026-07"})
         fake_response = {"choices": [{"message": {"content": "Resumo reescrito pela IA."}}]}
@@ -1129,6 +1145,7 @@ class TrendsRouteTest(unittest.TestCase):
             "temperature": 0.1,
             "max_tokens": 321,
         })
+        self._enable_ai_remote(user["id"])
         trends_payload = {
             "month": "2026-07",
             "confianca": "baixa",
@@ -1190,6 +1207,7 @@ class TrendsRouteTest(unittest.TestCase):
                 "temperature": 0.1,
                 "max_tokens": 321,
             })
+        self._enable_ai_remote(user["id"])
         fake_response = {"candidates": [{"content": {"parts": [{"text": "Resumo Gemini."}]}}]}
         response_mock = mock.Mock()
         response_mock.__enter__ = mock.Mock(return_value=response_mock)
@@ -1224,6 +1242,7 @@ class TrendsRouteTest(unittest.TestCase):
                 "model": "models/gemini-1.5-flash",
                 "api_key": "gemini-secret",
             })
+        self._enable_ai_remote(user["id"])
         fake_response = {"candidates": [{"content": {"parts": [{"text": "Resumo Gemini."}]}}]}
         response_mock = mock.Mock()
         response_mock.__enter__ = mock.Mock(return_value=response_mock)
@@ -1255,6 +1274,7 @@ class TrendsRouteTest(unittest.TestCase):
                 "temperature": 0.1,
                 "max_tokens": 321,
             })
+        self._enable_ai_remote(user["id"])
         fake_response = {"content": [{"type": "text", "text": "Resumo Claude."}]}
         response_mock = mock.Mock()
         response_mock.__enter__ = mock.Mock(return_value=response_mock)

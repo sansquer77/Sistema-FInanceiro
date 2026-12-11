@@ -1,8 +1,26 @@
-# Requer execucao como Administrador
+param(
+    [string]$Ip,
+    [string]$Domain,
+    [int]$Port = 8030
+)
+
+# Requer execucao como Administrador. Os valores pertencem ao operador da instalacao.
 $hostsPath = "$env:windir\System32\drivers\etc\hosts"
-$ip = "192.168.1.212"
-$domain = "sistema-financeiro.net"
-$entry = "$ip`t$domain"
+if (-not $Ip) { $Ip = Read-Host "Informe o IP do servidor" }
+if (-not $Domain) { $Domain = Read-Host "Informe o dominio do servidor" }
+if (-not $Ip -or -not $Domain -or $Port -le 0 -or $Port -gt 65535) {
+    Write-Host "Informe IP, dominio e porta validos." -ForegroundColor Red
+    exit 1
+}
+
+try {
+    [System.Net.IPAddress]::Parse($Ip) | Out-Null
+} catch {
+    Write-Host "O IP informado nao e valido." -ForegroundColor Red
+    exit 1
+}
+
+$entry = "$Ip`t$Domain"
 
 Write-Host "Configurando o dominio local no Windows..." -ForegroundColor Cyan
 
@@ -20,6 +38,6 @@ if (-not $alreadyConfigured) {
     Write-Host "O dominio '$domain' ja esta configurado neste computador." -ForegroundColor Yellow
 }
 
-Write-Host "Acesse: https://$domain`:8030"
+Write-Host "Acesse: https://$Domain`:$Port"
 Write-Host "Pressione qualquer tecla para sair..."
 $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')

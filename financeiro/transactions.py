@@ -51,7 +51,7 @@ def list_transactions(
     params: list[object] = [user_id]
     if month:
         normalized_month = normalize_month_filter(month)
-        # spec: lancamentos/lancamentos v3.35 — a lista da conta transporta
+        # spec: lancamentos/lancamentos v3.40 — a lista da conta transporta
         # somente a competência; saldos acumulados vêm de balance-projection.
         filters.append("transactions.date >= ? AND transactions.date <= ?")
         params.extend([f"{normalized_month}-01", month_end_date(normalized_month)])
@@ -93,7 +93,29 @@ def list_transactions(
                 investment_operations.fixed_income_maturity_date AS investment_fixed_income_maturity_date,
                 investment_operations.emergency_reserve_eligible AS investment_emergency_reserve_eligible,
                 investment_operations.savings_anniversaries_json AS investment_savings_anniversaries_json,
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1 FROM investment_redemptions r
+                        WHERE r.user_id = transactions.user_id
+                          AND r.transaction_id = transactions.id
+                    ) THEN 1
+                    WHEN transactions.type = 'income'
+                        AND transactions.description LIKE 'Encerramento - %'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM investment_closed_positions p
+                            WHERE p.user_id = transactions.user_id
+                              AND p.account_id = transactions.account_id
+                              AND substr(p.closed_at, 1, 10) = transactions.date
+                              AND p.closing_value_cents = transactions.amount_cents
+                        ) THEN 1
+                    ELSE 0
+                END AS classification_exempt,
                 credit_card_payments.id AS credit_card_payment_id,
+                (SELECT p.loan_id FROM loan_payment_links p WHERE p.user_id=transactions.user_id
+                  AND p.transaction_id=transactions.id AND p.valid=1) AS loan_id,
+                (SELECT p.revolving_loan_id FROM revolving_loan_payment_links p WHERE p.user_id=transactions.user_id
+                  AND p.transaction_id=transactions.id AND p.valid=1) AS revolving_loan_id,
                 GROUP_CONCAT(tags.name, '||') AS tag_names
             FROM transactions
             JOIN checking_accounts AS source
@@ -164,6 +186,8 @@ def create_transaction(user_id: int, data: dict) -> dict:
 def create_transaction_with_conn(conn: sqlite3.Connection, user_id: int, data: dict) -> dict:
     transaction = normalize_transaction_payload(data)
     begin_immediate(conn)
+    if (transaction.get("loan_id") or transaction.get("revolving_loan_id")) and transaction["series_kind"] != "single":
+        raise TransactionError("Associe empréstimos somente a lançamentos avulsos.")
     source = get_active_account(conn, user_id, transaction["account_id"])
     if source["account_type"] == "wallet":
         force_single_transaction(transaction)
@@ -233,6 +257,14 @@ def create_transaction_with_conn(conn: sqlite3.Connection, user_id: int, data: d
     recompute_account_balance(conn, user_id, source["id"])
     if destination:
         recompute_account_balance(conn, user_id, destination["id"])
+    if transaction.get("loan_id"):
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.61 — critérios 24–25
+        # O vínculo nasce na mesma transação do lançamento, sem criar um segundo débito.
+        from financeiro.loans import link_payment_with_conn
+        link_payment_with_conn(conn, user_id, transaction["loan_id"], int(first_transaction_id))
+    if transaction.get("revolving_loan_id"):
+        from financeiro.revolving_loans import link_payment_with_conn
+        link_payment_with_conn(conn, user_id, transaction["revolving_loan_id"], int(first_transaction_id))
     return format_transaction(fetch_transaction(conn, user_id, first_transaction_id))
 
 
@@ -252,6 +284,12 @@ def update_transaction(user_id: int, transaction_id: str, data: dict) -> dict:
         ).fetchone()
         if not existing:
             raise TransactionError("Lancamento nao encontrado.", HTTPStatus.NOT_FOUND)
+        if transaction.get("revolving_loan_id") and transaction["series_kind"] != "single":
+            raise TransactionError("Associe empréstimos somente a lançamentos avulsos.")
+        from financeiro.loans import invalidate_loan_payment_links, is_payable_loan_series
+        invalidate_loan_payment_links(conn, user_id, normalized_id)
+        from financeiro.revolving_loans import invalidate_payment_links_with_conn
+        invalidate_payment_links_with_conn(conn, user_id, normalized_id)
         if "series_kind" not in data and "payment_mode" not in data:
             preserve_existing_series_metadata(transaction, existing, data)
         source = get_active_account(conn, user_id, transaction["account_id"])
@@ -264,6 +302,8 @@ def update_transaction(user_id: int, transaction_id: str, data: dict) -> dict:
             normalize_transfer_amounts(transaction, source, destination)
         exchange_rate_micros = resolve_exchange_rate_micros(source["currency"], transaction["date"], transaction["exchange_rate"])
         category_id, subcategory_id = resolve_transaction_category(conn, user_id, transaction, destination)
+        if transaction.get("loan_id") and transaction["series_kind"] != "single" and not is_payable_loan_series(conn, user_id, category_id, apply_to_future):
+            raise TransactionError("Associe empréstimos somente a lançamentos avulsos ou a uma parcela de pagamento de empréstimo, sem aplicar a outras ocorrências.")
         tag_ids = [get_or_create_tag(conn, user_id, tag) for tag in transaction["tags"]]
         series_id = existing["series_id"]
         current_occurrence = {
@@ -288,7 +328,7 @@ def update_transaction(user_id: int, transaction_id: str, data: dict) -> dict:
             additional_occurrences = occurrences[1:]
             series_id = str(uuid4())
 
-        # spec: lancamentos v3.35 — criterios 46, 56, 57 e 60
+        # spec: lancamentos v3.40 — criterios 46, 56, 57 e 60
         # (a cascata automatica so ocorre quando a flag de media muda no
         #  salvamento — ativada agora ou desmarcada — ou quando o usuario
         #  escolhe futuro no modal; serie com flag ativa mas inalterada e
@@ -337,6 +377,13 @@ def update_transaction(user_id: int, transaction_id: str, data: dict) -> dict:
         )
         replace_transaction_tags(conn, normalized_id, tag_ids)
         upsert_investment_operation(conn, user_id, normalized_id, source["id"], transaction)
+        if transaction.get("loan_id"):
+            # spec: lancamentos/lancamentos v3.39 — critério 61
+            from financeiro.loans import link_payment_with_conn
+            link_payment_with_conn(conn, user_id, transaction["loan_id"], normalized_id)
+        if transaction.get("revolving_loan_id"):
+            from financeiro.revolving_loans import link_payment_with_conn
+            link_payment_with_conn(conn, user_id, transaction["revolving_loan_id"], normalized_id)
         if additional_occurrences:
             insert_additional_series_occurrences(
                 conn, user_id, transaction, additional_occurrences, source, destination,
@@ -355,10 +402,10 @@ def update_transaction(user_id: int, transaction_id: str, data: dict) -> dict:
 
 
 def update_future_series_transactions(conn, user_id: int, existing, transaction: dict, force_apply_to_future: bool = False) -> None:
-    # spec: lancamentos v3.35 — criterios 56, 57, 59 e 60
+    # spec: lancamentos v3.40 — criterios 56, 57, 59 e 60
     # (series recorrentes com use_average ativo no salvamento recalculam
     #  valores futuros pela media; demais series mantem apply_to_future)
-    # spec: lancamentos v3.35 — criterio 7 (apply_to_future)
+    # spec: lancamentos v3.40 — criterio 7 (apply_to_future)
     # (propaga apenas para ocorrencias futuras nao conciliadas da mesma serie;
     #  o delta de data e reaplicado, nao a data absoluta, para preservar o espacamento)
     if not existing["series_id"]:
@@ -396,7 +443,7 @@ def update_future_series_transactions(conn, user_id: int, existing, transaction:
         transaction["exchange_rate"],
     )
     category_id, subcategory_id = resolve_transaction_category(conn, user_id, transaction, destination)
-    # spec: lancamentos v3.35 — criterios 56, 57 e 59
+    # spec: lancamentos v3.40 — criterios 56, 57 e 59
     # (quando use_average estiver ativo no salvamento, recalcula o valor da serie pela media)
     if force_apply_to_future and existing["series_kind"] == "recurring":
         average_amount = average_amount_for_recurring_description(
@@ -502,7 +549,7 @@ def insert_additional_series_occurrences(
     tag_ids: list[int],
     series_id: str,
 ) -> None:
-    # spec: lancamentos v3.35 — critério 47
+    # spec: lancamentos v3.40 — critério 47
     # (editar um lançamento avulso para parcelado/recorrente reaproveita a
     # ocorrência atual como primeira parcela e cria somente as próximas)
     for occurrence in occurrences:
@@ -549,7 +596,7 @@ def preserve_existing_series_metadata(transaction: dict, existing, data: dict) -
     transaction["installment_count"] = existing["installment_count"]
     transaction["recurrence_frequency"] = existing["recurrence_frequency"]
     transaction["recurrence_count"] = existing["installment_count"]
-    # spec: lancamentos v3.35 — criterio 52
+    # spec: lancamentos v3.40 — criterio 52
     # (a flag de media so e herdada da serie quando o payload nao a envia;
     #  ao editar um recorrente, o frontend envia o estado do checkbox explicitamente)
     if "use_average" not in data:
@@ -571,6 +618,11 @@ def delete_transaction(user_id: int, transaction_id: str, apply_to_future: bool 
             raise TransactionError("Lancamento nao encontrado.", HTTPStatus.NOT_FOUND)
         transactions = [transaction, *future_transactions_to_delete(conn, user_id, transaction, apply_to_future)]
         transaction_ids = [item["id"] for item in transactions]
+        from financeiro.loans import invalidate_loan_payment_links
+        from financeiro.revolving_loans import invalidate_payment_links_with_conn
+        for linked_transaction_id in transaction_ids:
+            invalidate_loan_payment_links(conn, user_id, linked_transaction_id)
+            invalidate_payment_links_with_conn(conn, user_id, linked_transaction_id)
         conn.execute(
             f"""
             DELETE FROM transactions
@@ -585,7 +637,7 @@ def delete_transaction(user_id: int, transaction_id: str, apply_to_future: bool 
 
 
 def future_transactions_to_delete(conn, user_id: int, transaction, apply_to_future: bool):
-    # spec: lancamentos v3.35 — criterio 6 (scope=future)
+    # spec: lancamentos v3.40 — criterio 6 (scope=future)
     # (so remove ocorrencias futuras ainda nao conciliadas da mesma serie;
     #  uma vez conciliada, a ocorrencia fica fora do alcance da exclusao em cascata)
     if not apply_to_future or not transaction["series_id"]:
@@ -612,6 +664,18 @@ def future_transactions_to_delete(conn, user_id: int, transaction, apply_to_futu
 
 def set_transaction_reconciled(user_id: int, transaction_id: str, reconciled: bool) -> dict:
     with get_connection() as conn:
+        from financeiro.loans import invalidate_loan_payment_links, recognize_loan_payment_with_conn
+        from financeiro.revolving_loans import invalidate_payment_links_with_conn, recognize_payment_with_conn
+        begin_immediate(conn)
+        existing = conn.execute(
+            "SELECT reconciled_at FROM transactions WHERE id=? AND user_id=? AND archived_at IS NULL",
+            (transaction_id, user_id),
+        ).fetchone()
+        if not existing:
+            raise TransactionError("Lancamento nao encontrado.", HTTPStatus.NOT_FOUND)
+        if not reconciled:
+            invalidate_loan_payment_links(conn, user_id, int(transaction_id))
+            invalidate_payment_links_with_conn(conn, user_id, int(transaction_id))
         cursor = conn.execute(
             """
             UPDATE transactions
@@ -623,6 +687,9 @@ def set_transaction_reconciled(user_id: int, transaction_id: str, reconciled: bo
         )
         if cursor.rowcount == 0:
             raise TransactionError("Lancamento nao encontrado.", HTTPStatus.NOT_FOUND)
+        if reconciled and not existing["reconciled_at"]:
+            recognize_loan_payment_with_conn(conn, user_id, int(transaction_id))
+            recognize_payment_with_conn(conn, user_id, int(transaction_id))
         row = fetch_transaction(conn, user_id, int(transaction_id))
     return format_transaction(row)
 
@@ -642,6 +709,10 @@ def normalize_transaction_payload(data: dict) -> dict:
     amount_cents = money_to_cents(data.get("amount", "0"))
     if amount_cents <= 0:
         raise TransactionError("Informe um valor maior que zero.")
+    loan_id = normalize_id(data.get("loan_id"), "Empréstimo inválido.") if str(data.get("loan_id") or "").strip() else None
+    revolving_loan_id = normalize_id(data.get("revolving_loan_id"), "Dívida rotativa inválida.") if str(data.get("revolving_loan_id") or "").strip() else None
+    if loan_id and revolving_loan_id:
+        raise TransactionError("Associe o lançamento a apenas um contrato.")
     return {
         "type": transaction_type,
         "description": description,
@@ -654,6 +725,8 @@ def normalize_transaction_payload(data: dict) -> dict:
         "destination_account_id": destination_account_id,
         "exchange_rate": data.get("exchange_rate_to_brl") or data.get("exchange_rate"),
         "category": normalize_transaction_category(transaction_type, data.get("category")),
+        "loan_id": loan_id,
+        "revolving_loan_id": revolving_loan_id,
         "subcategory": normalize_optional_name(data.get("subcategory")) if transaction_type != "transfer" else None,
         "tags": normalize_optional_tags(data.get("tags") or data.get("tag")),
         "notes": empty_to_none(data.get("notes")),
@@ -690,7 +763,7 @@ def normalize_series_payload(data: dict) -> dict:
         recurrence_frequency = str(data.get("recurrence_frequency", "")).strip().lower()
         if recurrence_frequency not in RECURRENCE_FREQUENCIES:
             raise TransactionError("Informe a frequencia da recorrencia.")
-        # spec: lancamentos v3.35 — critérios 24 e 25
+        # spec: lancamentos v3.40 — critérios 24 e 25
         # (recorrentes usam 120 ocorrencias automaticamente quando o campo nao e enviado;
         #  o campo nao e mais exibido no formulario, mas a API mantem compatibilidade)
         raw_count = str(data.get("recurrence_count") or "").strip()
@@ -830,7 +903,7 @@ def average_amount_for_recurring_description(
     subcategory_id: int | None,
     max_date: str | None = None,
 ) -> int | None:
-    # spec: lancamentos v3.35 — critério 27
+    # spec: lancamentos v3.40 — critério 27
     # (media dos ultimos 12 lancamentos anteriores ou na data de corte; ao recalcular
     #  uma serie, os lancamentos futuros da propria serie nao devem influenciar a media)
     normalized = normalize_description(description)
@@ -879,7 +952,7 @@ def average_amount_for_recurring_description(
 
 
 def build_transaction_occurrences(transaction: dict) -> list[dict]:
-    # spec: lancamentos v3.35 — regra de parcelamento/recorrencia (secao "Regras de negocio")
+    # spec: lancamentos v3.40 — regra de parcelamento/recorrencia (secao "Regras de negocio")
     # (parcelado: valor informado e o TOTAL, dividido entre as parcelas via split_cents;
     #  recorrente: cada ocorrencia mantem o valor informado integralmente — nao dividir)
     start_date = date.fromisoformat(transaction["date"])
@@ -1095,6 +1168,18 @@ def upsert_investment_operation(conn, user_id: int, transaction_id: int, account
     if transaction["type"] != "investment" or not operation:
         conn.execute("DELETE FROM investment_operations WHERE transaction_id = ?", (transaction_id,))
         return
+    if operation["emergency_reserve_eligible"]:
+        existing = conn.execute(
+            "SELECT id FROM investment_operations WHERE transaction_id = ? AND user_id = ?",
+            (transaction_id, user_id),
+        ).fetchone()
+        if existing:
+            from financeiro.financial_goals import FinancialGoalError, ensure_not_linked_to_financial_goal
+
+            try:
+                ensure_not_linked_to_financial_goal(conn, user_id, "investment_operation", existing["id"])
+            except FinancialGoalError as exc:
+                raise TransactionError(exc.message, exc.status) from exc
     conn.execute(
         """
         INSERT INTO investment_operations (
@@ -1230,6 +1315,7 @@ def format_transaction(transaction: dict) -> dict:
     transaction["tags"] = [tag for tag in raw_tags.split("||") if tag]
     transaction["tag_name"] = ", ".join(transaction["tags"])
     transaction["investment_operation"] = investment_operation
+    transaction["classification_exempt"] = bool(transaction.pop("classification_exempt", 0))
     return transaction
 
 

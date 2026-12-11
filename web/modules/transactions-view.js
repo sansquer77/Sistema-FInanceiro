@@ -8,6 +8,7 @@ import { createTransactionBalanceChart } from "./transaction-balance-chart.js";
 import { createTransactionList } from "./transaction-list.js";
 import { createTransactionInvestmentForm } from "./transaction-investment-form.js";
 import { createTransactionForm } from "./transaction-form.js";
+import { attachBankLogoFallbacks, renderBankLogo } from "./bank-logos.js";
 
 export function registerTransactionsView({
   state,
@@ -50,12 +51,22 @@ export function registerTransactionsView({
   const transactionSliceLoader = createTransactionSliceLoader({ state, api, fetchAllListed, ensureSelectedAccount });
   const {
     transactionForm,
+    transactionFormDrawerController,
+    openTransactionFormButton,
     transactionFormTitle,
     transactionMessage,
+    transactionListMessage,
     transactionList,
     transactionTagOptions,
     transactionType,
     transactionAccount,
+    transactionFormAccount,
+    transactionDestinationLogo,
+    transactionDestinationName,
+    transactionDestinationMeta,
+    transactionContextDestinationLogo,
+    transactionContextDestinationName,
+    transactionContextDestinationMeta,
     transactionAmount,
     transactionAmountRow,
     destinationAccount,
@@ -81,6 +92,9 @@ export function registerTransactionsView({
     investmentFixedIncomePreview,
     transactionCategory,
     transactionCategoryRow,
+    transactionLoan,
+    transactionRevolvingLoan,
+    loanPaymentRow,
     transactionSubcategory,
     transactionClassificationSuggestion,
     seriesKind,
@@ -111,7 +125,7 @@ export function registerTransactionsView({
   const reconciliation = createTransactionReconciliation({
     state, api, markDirty: transactionSliceLoader.markDirty,
     loadSlice: transactionSliceLoader.load, render: renderTransactions, markPortfolioDirty,
-    reportError: (message) => setMessage(transactionMessage, message, "error"),
+    reportError: (message) => setMessage(transactionListMessage || transactionMessage, message, "error"),
   });
   const expandedTransactionDays = new Map();
   const investmentAssetIdentifier = transactionForm.elements.investment_asset_identifier;
@@ -128,6 +142,8 @@ export function registerTransactionsView({
     moneyInputValue,
     decimalInputValue,
     formatDate,
+    formatMoney,
+    getCurrency: () => state.accounts.find((account) => String(account.id) === transactionAccount.value)?.currency || "BRL",
   });
   const baseTransactionForm = createTransactionForm({ state, elements, api });
   const classificationSuggestion = createClassificationSuggestion({
@@ -138,6 +154,8 @@ export function registerTransactionsView({
     subcategoryInput: transactionSubcategory,
     messageElement: transactionClassificationSuggestion,
     renderSubcategories: renderTransactionSubcategories,
+    sourceType: "account",
+    getSourceId: () => transactionAccount.value,
     afterApply: investmentForm.updateFieldState,
     allowedTypes: ["expense", "income", "investment"],
   });
@@ -160,6 +178,7 @@ export function registerTransactionsView({
     classificationSuggestion.schedule();
   });
   transactionAccount.addEventListener("change", handleTransactionAccountChange);
+  transactionFormAccount?.addEventListener("change", handleTransactionFormAccountChange);
   investmentAmount.addEventListener("input", () => {
     if (transactionType.value === "investment") {
       transactionAmount.value = investmentAmount.value;
@@ -169,7 +188,10 @@ export function registerTransactionsView({
     classificationSuggestion.markSelectionTouched();
     renderTransactionSubcategories();
     updateInvestmentFieldState();
+    refreshLoanPaymentOptions();
   });
+  transactionLoan.addEventListener("change", () => { if (transactionLoan.value) transactionRevolvingLoan.value = ""; });
+  transactionRevolvingLoan.addEventListener("change", () => { if (transactionRevolvingLoan.value) transactionLoan.value = ""; });
   transactionSubcategory.addEventListener("change", () => {
     classificationSuggestion.markSelectionTouched();
     updateInvestmentFieldState();
@@ -184,7 +206,16 @@ export function registerTransactionsView({
   });
   nextMonthButton.addEventListener("click", () => shiftTransactionMonth(1));
   transactionList.addEventListener("click", handleTransactionListClick);
-  cancelTransactionEditButton.addEventListener("click", resetTransactionForm);
+  openTransactionFormButton?.addEventListener("click", () => {
+    resetTransactionForm();
+    setMessage(transactionMessage, "");
+    transactionFormDrawerController?.open();
+  });
+  cancelTransactionEditButton.addEventListener("click", () => {
+    resetTransactionForm();
+    setMessage(transactionMessage, "");
+    transactionFormDrawerController?.close();
+  });
 
   const loadTransactionSlice = transactionSliceLoader.load;
 
@@ -231,7 +262,7 @@ export function registerTransactionsView({
     state, api, fetchAllListed, loader: transactionSliceLoader,
     render: renderTransactions, markPortfolioDirty,
     renderAuxiliary: () => { renderBaseViews(); renderFinanceViews(); },
-    reportError: message => setMessage(transactionMessage, message, "error"),
+    reportError: message => setMessage(transactionListMessage || transactionMessage, message, "error"),
   });
 
   async function handleTransactionSubmit(event) {
@@ -247,6 +278,10 @@ export function registerTransactionsView({
       if (data.type === "investment") {
         data.amount = data.investment_amount || data.amount;
       }
+      if (!data.loan_id) delete data.loan_id;
+      if (!data.revolving_loan_id) delete data.revolving_loan_id;
+      if (data.loan_id) data.revolving_loan_id = "";
+      if (data.revolving_loan_id) data.loan_id = "";
       if (data.type === "exchange") {
         data.type = "transfer";
         data.tags = data.tags || "Câmbio";
@@ -267,18 +302,18 @@ export function registerTransactionsView({
           && Boolean(editingTransaction.use_average) !== useAverage.checked,
       );
       if (editingTransaction && editingTransaction.series_kind === "recurring" && useAverage) {
-        // spec: lancamentos v3.35 — critério 55
+        // spec: lancamentos v3.40 — critério 55
         // (ao editar recorrente, o estado do checkbox de média é enviado explicitamente)
         data.use_average = useAverage.checked ? "1" : "0";
       }
       if (isEditing && shouldAskFutureReplication(data.id)) {
         if (averageChanged) {
-          // spec: lancamentos v3.35 — critérios 56, 57 e 60
+          // spec: lancamentos v3.40 — critérios 56, 57 e 60
           // (flag de média alterada — marcada em série sem a marcação ou desmarcada
           //  em série que a tinha — não exibe modal e aplica em cascata)
           data.apply_to_future = true;
         } else {
-          // spec: lancamentos v3.35 — critérios 46 e 58
+          // spec: lancamentos v3.40 — critérios 46 e 58
           // (flag inalterada — ativa ou inativa — mantém o modal de escopo)
           const scope = await chooseSeriesEditScope("conta", Boolean(editingTransaction.use_average));
           if (!scope) {
@@ -296,6 +331,7 @@ export function registerTransactionsView({
       setMessage(transactionMessage, isEditing ? "Lançamento atualizado." : "Lançamento salvo.", "success");
       await refreshAfterTransactionChange({ transaction: response.transaction });
       highlightSavedTransaction();
+      transactionFormDrawerController?.close();
     } catch (error) {
       setMessage(transactionMessage, error.message, "error");
     } finally {
@@ -317,10 +353,10 @@ export function registerTransactionsView({
         return;
       }
       await api(`/api/transactions/${id}${scope}`, { method: "DELETE" });
-      setMessage(transactionMessage, "Lançamento excluído.", "success");
+      setMessage(transactionListMessage || transactionMessage, "Lançamento excluído.", "success");
       await refreshAfterTransactionChange({ deletedId: id });
     } catch (error) {
-      setMessage(transactionMessage, error.message, "error");
+      setMessage(transactionListMessage || transactionMessage, error.message, "error");
     }
   }
 
@@ -377,6 +413,7 @@ export function registerTransactionsView({
     if (selectedAccountId && state.accounts.some((account) => String(account.id) === selectedAccountId)) {
       transactionAccount.value = selectedAccountId;
     }
+    syncTransactionDestinationAccount();
     transactionForm.elements.id.value = "";
     transactionForm.elements.date.value = todayLocalDateValue();
     installmentCount.value = "2";
@@ -413,6 +450,7 @@ export function registerTransactionsView({
       ? moneyInputValue(transaction.investment_operation.invested_amount)
       : "";
     transactionAccount.value = String(transaction.account_id);
+    syncTransactionDestinationAccount();
     transactionForm.elements.notes.value = transaction.notes || "";
     transactionForm.elements.tags.value = (transaction.tags || []).join(", ");
     transactionForm.elements.exchange_rate_to_brl.value = (transaction.exchange_rate_to_brl || "1.000000").replace(".", ",");
@@ -448,10 +486,11 @@ export function registerTransactionsView({
       transactionSubcategory.value = transaction.subcategory_name;
     }
     updateInvestmentFieldState();
+    refreshLoanPaymentOptions(transaction.loan_id, transaction.revolving_loan_id);
     transactionFormTitle.textContent = "Editar lançamento";
     cancelTransactionEditButton.hidden = false;
     transactionForm.querySelector('button[type="submit"]').textContent = "Salvar alterações";
-    transactionForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    transactionFormDrawerController?.open();
   }
 
   function fillInvestmentOperation(operation) {
@@ -471,12 +510,17 @@ export function registerTransactionsView({
       `<option value="${account.id}">${escapeHtml(account.name)} (${escapeHtml(account.currency)})</option>`
     )).join("");
     transactionAccount.innerHTML = options || '<option value="">Cadastre uma conta</option>';
+    if (transactionFormAccount) {
+      transactionFormAccount.innerHTML = options || '<option value="">Cadastre uma conta</option>';
+    }
     transactionForm.querySelector('button[type="submit"]').disabled = state.accounts.length === 0;
+    if (openTransactionFormButton) openTransactionFormButton.disabled = state.accounts.length === 0;
     renderImportTargets();
 
     if (state.selectedAccountId) {
       transactionAccount.value = state.selectedAccountId;
     }
+    syncTransactionDestinationAccount();
 
     applyWalletAccountDefault();
     applyWalletAccountRestrictions();
@@ -491,6 +535,7 @@ export function registerTransactionsView({
       transactionCategory.required = false;
       transactionSubcategory.disabled = true;
       transactionForm.querySelector('button[type="submit"]').disabled = state.accounts.length === 0;
+      if (openTransactionFormButton) openTransactionFormButton.disabled = state.accounts.length === 0;
       return;
     }
     const groupType = selectedTransactionGroup();
@@ -501,6 +546,7 @@ export function registerTransactionsView({
     transactionCategory.disabled = categories.length === 0;
     transactionCategory.required = true;
     transactionForm.querySelector('button[type="submit"]').disabled = state.accounts.length === 0 || categories.length === 0;
+    if (openTransactionFormButton) openTransactionFormButton.disabled = state.accounts.length === 0 || categories.length === 0;
     renderTransactionSubcategories();
   }
 
@@ -683,18 +729,15 @@ export function registerTransactionsView({
       : `${escapeHtml(transaction.account_name)}${destination}`;
     const typeLabel = isExchangeTransfer(transaction) ? "Câmbio" : isInvestmentTransaction(transaction) ? "Investimento" : transactionTypeLabel(transaction.type);
     const isReconciled = Boolean(transaction.reconciled_at);
-    const convertedAmount = transaction.account_currency === "BRL" ? "" : `
-          <span>${formatMoney(transaction.amount_brl, "BRL")}</span>
-        `;
     const destinationConvertedAmount = isExchangeTransfer(transaction) ? `
           <span>+${formatMoney(transaction.destination_amount, transaction.destination_account_currency)}</span>
         ` : "";
-    const conversionDetails = isDestinationView ? convertedAmount : `${destinationConvertedAmount}${convertedAmount}`;
+    const conversionDetails = isDestinationView ? "" : destinationConvertedAmount;
     return `
       <article class="transaction-row ${signal} ${String(transaction.id) === state.transactionHighlightId ? "recently-saved" : ""}" data-rendered-transaction-id="${transaction.id}">
-        <div>
+        <div class="transaction-row-copy">
           <strong>${escapeHtml(transaction.description)}</strong>
-          <div class="account-meta">
+          <div class="account-meta transaction-row-meta">
             <span class="transaction-meta-secondary">${typeLabel}</span>
             <span class="transaction-account-route">${accountRoute}</span>
             <span class="reconciliation-status ${isReconciled ? "reconciled" : "pending"}"><span aria-hidden="true">${isReconciled ? "✓" : "○"}</span> ${isReconciled ? "Conciliado" : "Pendente"}</span>
@@ -703,7 +746,7 @@ export function registerTransactionsView({
             ${transaction.tags && transaction.tags.length ? `<span class="transaction-meta-secondary">${transaction.tags.map((tag) => `#${escapeHtml(tag)}`).join(" ")}</span>` : ""}
           </div>
         </div>
-        <div class="transaction-amount">
+        <div class="transaction-amount transaction-row-side">
           <strong>${amountPrefix}${formatMoney(displayAmount, displayCurrency)}</strong>
           ${conversionDetails}
           ${compact ? "" : `
@@ -824,10 +867,35 @@ export function registerTransactionsView({
     transactionCategory.required = needsCategory;
     transactionSubcategory.disabled = !needsCategory;
     renderTransactionCategories();
+    refreshLoanPaymentOptions();
     updateSeriesState();
     updateInvestmentFieldState();
     updateExchangeRateState();
     updateTransferExchangeRateState();
+  }
+
+  async function refreshLoanPaymentOptions(selectedLoanId = null, selectedRevolvingLoanId = null) {
+    const eligible = transactionType.value === "expense" && selectedTransactionCategory()?.system_key === "loan_payment";
+    loanPaymentRow.hidden = !eligible;
+    if (!eligible) {
+      transactionLoan.innerHTML = '<option value="">Sem associação</option>';
+      transactionRevolvingLoan.innerHTML = '<option value="">Sem associação</option>';
+      return;
+    }
+    const account = state.accounts.find((entry) => String(entry.id) === String(transactionAccount.value));
+    try {
+      const { loans = [] } = await api("/api/loans");
+      const matching = loans.filter((loan) => String(loan.currency).toUpperCase() === String(account?.currency || "BRL").toUpperCase());
+      transactionLoan.innerHTML = '<option value="">Sem associação</option>' + matching.map((loan) => `<option value="${Number(loan.id)}">${escapeHtml(loan.name)} (${escapeHtml(loan.currency)})</option>`).join("");
+      if (selectedLoanId && matching.some((loan) => String(loan.id) === String(selectedLoanId))) transactionLoan.value = String(selectedLoanId);
+      const { revolving_loans: revolvingLoans = [] } = await api("/api/revolving-loans");
+      const matchingRevolving = revolvingLoans.filter((loan) => loan.status === "active" && String(loan.currency).toUpperCase() === String(account?.currency || "BRL").toUpperCase());
+      transactionRevolvingLoan.innerHTML = '<option value="">Sem associação</option>' + matchingRevolving.map((loan) => `<option value="${Number(loan.id)}">${escapeHtml(loan.name)} (${escapeHtml(loan.currency)})</option>`).join("");
+      if (selectedRevolvingLoanId && matchingRevolving.some((loan) => String(loan.id) === String(selectedRevolvingLoanId))) transactionRevolvingLoan.value = String(selectedRevolvingLoanId);
+    } catch {
+      transactionLoan.innerHTML = '<option value="">Empréstimos indisponíveis</option>';
+      transactionRevolvingLoan.innerHTML = '<option value="">Dívidas indisponíveis</option>';
+    }
   }
 
   async function handleTransactionAccountChange() {
@@ -835,10 +903,47 @@ export function registerTransactionsView({
     if (account) {
       state.selectedAccountId = account.id;
     }
+    syncTransactionDestinationAccount();
     applyWalletAccountDefault();
     applyWalletAccountRestrictions();
     updateTransactionTypeState();
+    classificationSuggestion.schedule();
     await loadSelectedTransactionSlice();
+  }
+
+  function handleTransactionFormAccountChange() {
+    if (!transactionFormAccount || transactionFormAccount.value === transactionAccount.value) return;
+    transactionAccount.value = transactionFormAccount.value;
+    void handleTransactionAccountChange();
+  }
+
+  function syncTransactionDestinationAccount() {
+    const account = state.accounts.find((entry) => String(entry.id) === String(transactionAccount.value));
+    if (transactionFormAccount) {
+      transactionFormAccount.value = account ? String(account.id) : "";
+    }
+    const destinationViews = [
+      { logo: transactionDestinationLogo, name: transactionDestinationName, meta: transactionDestinationMeta },
+      { logo: transactionContextDestinationLogo, name: transactionContextDestinationName, meta: transactionContextDestinationMeta },
+    ];
+    destinationViews.forEach(({ logo, name, meta }) => {
+      if (name) {
+        name.textContent = account?.name || "Selecione uma conta";
+      }
+      if (meta) {
+        meta.textContent = account
+          ? `${account.bank_name || "Instituição não informada"} · ${account.currency}`
+          : "O lançamento será registrado na conta selecionada.";
+      }
+      if (logo) {
+        logo.innerHTML = renderBankLogo({
+          name: account?.bank_name,
+          kind: account?.account_type === "wallet" ? "wallet" : "bank",
+          fallbackTitle: account?.name || "Conta",
+        });
+        attachBankLogoFallbacks(logo);
+      }
+    });
   }
 
   function applyWalletAccountDefault() {
@@ -892,7 +997,7 @@ export function registerTransactionsView({
       recurrenceAverageFields.hidden = !isRecurring;
     }
     if (useAverage) {
-      // spec: lancamentos v3.35 — criterio 52
+      // spec: lancamentos v3.40 — criterio 52
       // (na edicao de um recorrente o checkbox de media fica habilitado;
       //  so a repeticao/frequencia permanecem travadas na serie)
       useAverage.disabled = !isRecurring;
@@ -946,9 +1051,8 @@ export function registerTransactionsView({
   }
 
   function selectedTransactionCategory() {
-    return state.categories.find((category) => (
-      category.group_type === selectedTransactionGroup() && category.name === transactionCategory.value
-    ));
+    const selectedCategoryId = transactionCategory.selectedOptions?.[0]?.dataset.categoryId;
+    return state.categories.find((category) => String(category.id) === String(selectedCategoryId));
   }
 
   async function updateExchangeRateState() {

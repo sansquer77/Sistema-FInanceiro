@@ -13,6 +13,108 @@ MODULE_ROOT = WEB_ROOT / "modules"
 
 
 class FrontendModuleContractTest(unittest.TestCase):
+    def test_unauthenticated_bootstrap_does_not_request_private_data(self) -> None:
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        api = (MODULE_ROOT / "api.js").read_text(encoding="utf-8")
+
+        self.assertIn("isAuthenticated: () => Boolean(state.user)", app)
+        self.assertIn("if (state.user && !dashboardView.hidden) {\n    renderCockpit();", app)
+        self.assertIn("if (!state.user) {\n    return;\n  }\n  cockpitView.renderCockpit();", app)
+        self.assertIn("shouldSkipUnauthenticatedRequest", api)
+        self.assertIn('"/api/app-info"', api)
+        self.assertIn('"/api/latest-version"', api)
+
+    def test_investment_launch_form_explains_total_and_keeps_costs_optional(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        investment_form = (MODULE_ROOT / "transaction-investment-form.js").read_text(encoding="utf-8")
+        transaction_form = index[index.index('id="transactionForm"'):]
+
+        self.assertIn("Total debitado da conta", transaction_form)
+        self.assertIn("incluindo os custos da operação", transaction_form)
+        self.assertIn("não são somados novamente", transaction_form)
+        for field in (
+            "investment_brokerage_fee", "investment_exchange_fee",
+            "investment_tax", "investment_other_costs",
+        ):
+            markup = re.search(rf'<input[^>]*name="{re.escape(field)}"[^>]*>', transaction_form)
+            self.assertIsNotNone(markup, field)
+            self.assertNotIn("required", markup.group(0), field)
+
+        self.assertIn("investmentAmount.required = isInvestment", investment_form)
+        self.assertIn("investmentTradingCostFields.hidden = !isInvestment || savings", investment_form)
+        self.assertIn("investmentTaxCostFields.hidden = !isInvestment || savings", investment_form)
+        self.assertIn("Math.round(quantity * unitPrice * 100) / 100", investment_form)
+        self.assertIn("Valor bruto de referência:", investment_form)
+        self.assertIn("Calculado por quantidade × preço unitário", transaction_form)
+        self.assertIn("A diferença em relação ao total debitado", transaction_form)
+        self.assertIn("É apenas uma referência e não altera o lançamento", transaction_form)
+
+    def test_loan_active_and_history_tabs_preserve_distinct_statuses(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
+        for expected in (
+            'data-loan-tab="active"', 'data-loan-tab="history"',
+            'id="loanActivePanel"', 'id="loanHistoryPanel"',
+            'id="loanHistoryList"', 'id="revolvingLoanHistoryList"',
+        ):
+            self.assertIn(expected, index)
+        self.assertIn('loanHistoryList: document.querySelector("#loanHistoryList")', app)
+        self.assertIn('api("/api/loans?include_archived=true")', loans)
+        self.assertIn("Arquivado · saldo em aberto", loans)
+        self.assertIn("Trocado por outra dívida", loans)
+        self.assertIn("bindRovingTablist", loans)
+
+    def test_loan_amortization_result_explains_payment_path_before_cdi_notes(self) -> None:
+        loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        self.assertIn("O prazo cai de ${result.baseline_months} para ${result.months} meses", loans)
+        self.assertIn('"Amortização extraordinária agora"', loans)
+        self.assertIn('"Prazo sem amortização"', loans)
+        self.assertIn('"Prazo com esta amortização"', loans)
+        self.assertIn("loan-study-result-primary", loans)
+        self.assertIn("loan-study-result-footnote", loans)
+        self.assertLess(loans.index("${primaryMessage ?"), loans.index("${notes.map"))
+
+    def test_loans_and_simulations_use_shared_premium_surface_contract(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        for selector in (
+            "#loansView .loan-data-guidance",
+            "#loansView #loanList",
+            "#loansView .loan-card",
+            "#simulationsView .simulation-shell",
+            "#simulationsView .simulations-workspace",
+            "#simulationsView .loan-study-result-card",
+        ):
+            self.assertIn(selector, styles)
+        self.assertIn('id="loanActivePanel"', index)
+        self.assertIn('id="simulationCashflowPanel"', index)
+        self.assertIn('id="simulationLoansPanel"', index)
+        self.assertIn('data-simulation-mode-tab="cashflow"', index)
+        self.assertIn('data-simulation-mode-tab="loans"', index)
+
+    def test_remaining_modules_use_shared_premium_surface_contract(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        for module_id in (
+            "accountsView", "creditCardsView", "importsView", "classificationsView",
+            "operationHistoryView", "userView", "instructionsView", "aboutView",
+        ):
+            self.assertIn(f'id="{module_id}"', index)
+        for selector in (
+            "#accountsView .account-card",
+            "#creditCardsView .credit-card-item",
+            "#importsView .import-result",
+            "#classificationsView .classification-item",
+            "#operationHistoryView .operation-log-item",
+            "#userView .user-pref-tabs",
+            "#instructionsView .instructions-group",
+            "#aboutView .about-feature-list span",
+        ):
+            self.assertIn(selector, styles)
+        self.assertIn("font-weight: 650", styles)
+
     def test_backup_preferences_expose_full_validated_flow(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         app_source = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
@@ -136,6 +238,113 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn('position.day_result_percent', view)
         self.assertIn('"stock_usd": "Renda variável - USD"', backend)
 
+    def test_ai_timeout_field_is_visible_for_remote_presets(self) -> None:
+        admin = (MODULE_ROOT / "user-admin-view.js").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+
+        self.assertIn("setAIFieldVisibility(elements.aiConfigTimeoutField, customProvider || remoteProvider);", admin)
+        self.assertIn('import { registerUserAdminView } from "./modules/user-admin-view.js?v=181";', app)
+        self.assertIn('"deepseek"', admin)
+        self.assertIn('provider: elements.aiConfigProvider.value', admin)
+        self.assertIn('/api/ai-settings${providerQuery}', admin)
+
+    def test_local_model_uses_default_4096_window_and_recognizes_gpu_device_loss(self) -> None:
+        client = (MODULE_ROOT / "webllm-client.js").read_text(encoding="utf-8")
+        admin = (MODULE_ROOT / "user-admin-view.js").read_text(encoding="utf-8")
+
+        self.assertIn("const CHAT_OPTIONS = { context_window_size: 4096 };", client)
+        self.assertIn('export const DEFAULT_LOCAL_MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";', client)
+        self.assertIn('const LOW_MEMORY_FALLBACK_MODEL_ID = "Qwen3-0.6B-q4f16_1-MLC";', client)
+        self.assertIn('"Qwen2.5-0.5B-Instruct-q4f16_1-MLC"', client)
+        self.assertIn('"SmolLM2-135M-Instruct-q0f16-MLC"', client)
+        self.assertIn("const WEBLLM_CACHE_BUSTER = 192;", client)
+        self.assertIn("Tentando um modelo local mais leve", client)
+        self.assertIn("new webllm.WebWorkerMLCEngine(worker, engineConfig)", client)
+        self.assertIn("new webllm.MLCEngine(engineConfig)", client)
+        self.assertIn("worker_runtime_error", client)
+        self.assertIn("worker_init_timeout", client)
+        self.assertIn("isSafariWebGPUEnvironment", client)
+        self.assertIn("pendingEngine", client)
+        self.assertIn("if (engineModelId === selectedModelId) return enginePromise;", client)
+        self.assertIn("await unloadWithTimeout(attemptEngine);", client)
+        self.assertIn("let attemptEngine;", client)
+        self.assertIn("let attemptWorker;", client)
+        self.assertIn("const disposedEngines = new WeakSet();", client)
+        self.assertIn("disposedEngines.has(activeEngine)", client)
+        self.assertIn("if (generation !== engineGeneration) {", client)
+        self.assertIn("O erro tardio não pode limpar o engine novo.", client)
+        self.assertIn("if (isSafariWebGPUEnvironment()) throw error;", client)
+        self.assertIn("bindingerror", client)
+        self.assertIn("gpuDeviceLost", client)
+        self.assertIn("Recarregue a página para recriar a GPU", client)
+        self.assertIn("await pageEngine.reload(selectedModelId, CHAT_OPTIONS)", client)
+        self.assertIn("workerEngine.reload(selectedModelId, CHAT_OPTIONS)", client)
+        self.assertIn("preferMainThread", client)
+        self.assertIn("let preferMainThread = true;", client)
+        self.assertIn('new URL(`./webllm-worker.js?v=${WEBLLM_CACHE_BUSTER}`, import.meta.url)', client)
+        self.assertLess(
+            client.index("new webllm.MLCEngine(engineConfig)"),
+            client.index("new webllm.WebWorkerMLCEngine(worker, engineConfig)"),
+        )
+        self.assertIn('stage,\n    errorType:', client)
+        self.assertIn('diagnosis.category === "string_error"', client)
+        self.assertIn("refreshLocalModel", client)
+        self.assertIn("LOCAL_MODEL_PREPARE_TIMEOUT_MS = 60_000", client)
+        self.assertIn("O navegador expôs WebGPU", client)
+        self.assertNotIn("O Edge expôs WebGPU", client)
+        self.assertIn("LOCAL_INFERENCE_TIMEOUT_MS = 90_000", client)
+        self.assertIn("webgpu_adapter_unavailable", client)
+        self.assertIn("adapter_available", client)
+        self.assertIn("ready: Boolean(engine", client)
+        self.assertIn("loading: Boolean(enginePromise && !engine)", client)
+        self.assertIn("enginePromiseStartedAt", client)
+        self.assertIn("timed_out: timedOut", client)
+        self.assertIn("status.timed_out", admin)
+        self.assertIn("scheduleLocalModelStatusRefresh", admin)
+        self.assertIn("localModelStatusRequest", admin)
+        self.assertIn("stopLocalModelStatusPolling", admin)
+        self.assertIn("local_operation_timeout", client)
+        self.assertIn("local_operation_cancelled", client)
+        self.assertIn("let localInferenceQueue = Promise.resolve();", client)
+        self.assertIn("let localInferenceQueueDepth = 0;", client)
+        self.assertIn("runLocalInferenceInternal", client)
+        self.assertIn("Aguardando outra análise local terminar", client)
+        self.assertIn("A falha de uma análise não pode interromper a fila", client)
+        self.assertIn("device (was )?lost", client)
+        self.assertIn("GPU_MEMORY_PATTERN.test(detail)", client)
+        consultor_view = (MODULE_ROOT / "consultor-view.js").read_text(encoding="utf-8")
+        self.assertIn('if (!order.includes("remota")) throw localError;', consultor_view)
+        self.assertIn('const remoteWasAllowed = order.includes("remota");', consultor_view)
+        self.assertIn('renderAnalysisState("Tentando a IA local. Preparando o contexto desta análise…");', consultor_view)
+        self.assertIn('"A IA local não concluiu. Tentando a IA remota…"', consultor_view)
+        self.assertIn('data-consultor-cancel', consultor_view)
+        self.assertIn("Nenhuma chamada remota foi feita.", consultor_view)
+        self.assertIn("new AbortController()", consultor_view)
+        self.assertIn("appendRetryAction", consultor_view)
+        run_analysis = consultor_view[consultor_view.index("async function runAnalysis"):]
+        self.assertLess(
+            run_analysis.index('const order = consultorConfig?.order || ["local", "deterministica"];'),
+            run_analysis.index("try {"),
+        )
+        for module in ("consultor-view.js", "trends-view.js", "user-admin-view.js"):
+            source = (MODULE_ROOT / module).read_text(encoding="utf-8")
+            self.assertIn('webllm-client.js?v=192"', source, module)
+        admin = (MODULE_ROOT / "user-admin-view.js").read_text(encoding="utf-8")
+        html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="aiLocalModel"', html)
+        self.assertIn('id="aiLocalModelRefresh"', html)
+        self.assertIn("local_model_id: selectedLocalModelId()", admin)
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn('userAdminViewController.loadPreferences({ force: true });', app)
+        self.assertIn('userAdminViewController.stopLocalModelStatusPolling();', app)
+
+    def test_goal_funding_options_exclude_consolidated_linked_assets(self) -> None:
+        limits = (MODULE_ROOT / "limits-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('api("/api/financial-goals/funding-options")', limits)
+        self.assertNotIn("const used = new Set(state.financialGoals", limits)
+        self.assertNotIn("const assets = new Map()", limits)
+
     def test_long_lists_use_shared_virtualizer_contract(self) -> None:
         virtualizer = (MODULE_ROOT / "virtual-list.js").read_text(encoding="utf-8")
         transactions = (MODULE_ROOT / "transactions-view.js").read_text(encoding="utf-8")
@@ -173,8 +382,10 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("clearPortfolioPresentation", portfolio)
         self.assertIn("portfolioView.onLeave()", app)
         self.assertIn("portfolioView.onEnter()", app)
-        self.assertIn("destroyChart(portfolioReturnChart)", portfolio_chart)
-        self.assertIn("function closeReturns()", portfolio_chart)
+        self.assertIn("destroyChart(portfolioEvolutionChart)", portfolio_chart)
+        self.assertNotIn("function closeReturns()", portfolio_chart)
+        self.assertIn('"cdi_return_pct"', portfolio_chart)
+        self.assertIn('"ipca_return_pct"', portfolio_chart)
         self.assertIn("REVALIDATE_AFTER_MS = 30_000", portfolio_lifecycle)
         self.assertIn("now - state.portfolioLoadedAt", portfolio_lifecycle)
         hidden_rule = styles[styles.index(".portfolio-group-drawer[hidden] {"):]
@@ -185,7 +396,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("-webkit-backdrop-filter: none", overlay_rule)
         self.assertIn("backdrop-filter: none", overlay_rule)
 
-    def test_portfolio_events_are_lazy_and_do_not_estimate_total(self) -> None:
+    def test_portfolio_events_are_lazy_and_show_gross_estimate(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         facade = (MODULE_ROOT / "portfolio-view.js").read_text(encoding="utf-8")
         events = (MODULE_ROOT / "portfolio-events.js").read_text(encoding="utf-8")
@@ -204,7 +415,10 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("portfolio-events-month", events)
         self.assertIn("formatMonth", events)
         self.assertIn("portfolio-event-empty", events)
-        self.assertIn("Dados obtidos de fontes públicas; sempre validar com seu Banco/Corretora.", events)
+        self.assertIn("Estimativa bruta = valor por cota/ação × quantidade atualmente aberta", events)
+        self.assertIn("Não é valor líquido", events)
+        self.assertIn("estimated_value_micros", events)
+        self.assertIn('maximumFractionDigits: 2', events)
         self.assertIn("Proventos futuros anunciados para ações, ETFs e BDRs da carteira.", index)
         self.assertIn("event.source", events)
         self.assertIn('role="columnheader">Fonte', events)
@@ -212,6 +426,19 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertNotIn("events.map(eventRow)", events)
         self.assertNotIn("position.quantity", events)
         self.assertNotIn("estimated_total", events)
+
+    def test_portfolio_tabs_share_premium_hierarchy_and_compact_reflow(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        history = (MODULE_ROOT / "portfolio-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('class="portfolio-tab-intro"', index)
+        self.assertIn("portfolio-analysis-grid", index)
+        self.assertIn('class="portfolio-goals-guidance"', index)
+        self.assertIn('class="portfolio-history-section-heading"', history)
+        self.assertIn("align-items: start", styles[styles.index(".portfolio-grid {"):styles.index(".portfolio-goals-grid {")])
+        self.assertIn(".portfolio-events-grid {\n    min-width: 940px;", styles)
+        self.assertIn(".portfolio-events-grid {\n    min-width: 850px;", styles)
 
     def test_apexcharts_overlays_races_and_history_bounds_are_guarded(self) -> None:
         portfolio = (MODULE_ROOT / "portfolio-view.js").read_text(encoding="utf-8")
@@ -221,7 +448,8 @@ class FrontendModuleContractTest(unittest.TestCase):
         transactions = (MODULE_ROOT / "transaction-balance-chart.js").read_text(encoding="utf-8")
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
 
-        self.assertIn("document.body.append(portfolioReturnDrawer)", portfolio)
+        self.assertIn("portfolioChart.clearEvolution()", portfolio)
+        self.assertNotIn("portfolioReturnDrawer", portfolio)
         self.assertIn("const requestId = ++evolutionRequestId", evolution)
         self.assertIn("requestId !== evolutionRequestId || context !== currentEvolutionContext", evolution)
         self.assertIn('height: 92, sparkline: { enabled: true }', cards)
@@ -346,6 +574,49 @@ class FrontendModuleContractTest(unittest.TestCase):
         for direction in ("top", "bottom"):
             arrow = styles.split(f".trends-chart .apexcharts-canvas .apexcharts-xaxistooltip-{direction}::after {{", 1)[1].split("}", 1)[0]
             self.assertIn(f"border-{direction}-color: var(--panel)", arrow)
+
+    def test_trends_chart_uses_available_width_without_horizontal_scroll(self) -> None:
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        chart = styles.split(".trends-chart {", 1)[1].split("}", 1)[0]
+        apex = styles.split(".trends-apex-chart {", 1)[1].split("}", 1)[0]
+        self.assertIn("overflow: visible", chart)
+        self.assertIn("width: 100%", apex)
+        self.assertIn("min-width: 0", apex)
+        self.assertNotIn("min-width: 520px", apex)
+
+    def test_trends_overview_uses_editorial_module_hierarchy(self) -> None:
+        source = (MODULE_ROOT / "trends-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn("Design system v5.24 — evolução como hero", styles)
+        self.assertNotIn("${renderSummaryCard()}", source)
+        self.assertIn("${renderSummaryMetrics()}", source)
+        self.assertIn('class="trends-section-eyebrow">ACOMPANHAMENTO', source)
+        self.assertIn('class="trends-confidence-list"', source)
+        self.assertIn("border-left: 3px solid transparent", styles)
+        self.assertIn("background: transparent;", styles)
+
+    def test_trends_findings_group_point_events_and_limit_review(self) -> None:
+        source = (MODULE_ROOT / "trends-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('class="trends-finding trends-finding-group trends-finding-events info"', source)
+        self.assertIn('class="trends-finding trends-finding-group trends-finding-limits warning"', source)
+        self.assertIn('class="trends-finding-bullets"', source)
+        self.assertIn('finding.tipo === "limite_recorrente"', source)
+        self.assertIn('>Revisar limite</small>', source)
+        self.assertIn(".trends-finding-group {", styles)
+        self.assertIn(".trends-finding-action {", styles)
+
+    def test_subscriptions_overview_matches_complete_item_set(self) -> None:
+        source = (MODULE_ROOT / "trends-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertNotIn("items.slice(0, 6)", source)
+        self.assertIn("${items.map((item) => `", source)
+        self.assertIn("Ver detalhes completos", source)
+        self.assertIn(".subscriptions-overview-total > div + div", styles)
+        self.assertIn(".subscriptions-overview-list", styles)
 
     def test_portfolio_return_tooltip_reuses_theme_contrast_rules(self) -> None:
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
@@ -488,8 +759,14 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertLess(index.index('id="cockpitVersionAlert"'), index.index('class="summary-strip executive-summary-strip"'))
         self.assertIn('id="cockpitCriticalNotifications"', index)
         self.assertIn('id="cockpitInformationalNotifications"', index)
-        for section in ("planning", "debts", "top-expenses", "top-income"):
+        for section in ("budget", "debts", "top-expenses", "top-income"):
             self.assertIn(f'data-cockpit-section="{section}"', index)
+        self.assertIn("Orçamento do mês", index)
+        self.assertIn("Ver Limites", index)
+        self.assertIn("cockpit-core-grid", index)
+        self.assertIn("cockpit-portfolio-panel", index)
+        self.assertIn("renderCockpitSummary", cockpit)
+        self.assertIn("renderCompactHealth", cockpit)
         self.assertIn(".dashboard-main:has(#cockpitView:not([hidden])) > .topbar", styles)
         self.assertIn("#cockpitView .cockpit-toolbar", styles)
         self.assertIn("background: var(--bg);", styles)
@@ -497,6 +774,112 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("box-shadow: 0 8px 0 var(--bg)", styles)
         self.assertIn("COCKPIT_DISCLOSURE_KEY", cockpit)
         self.assertIn("localStorage.setItem(COCKPIT_DISCLOSURE_KEY", cockpit)
+
+    def test_cockpit_renders_debt_competence_trend_from_backend_model(self) -> None:
+        cockpit = (MODULE_ROOT / "cockpit-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn("renderDebtTrend(data.trend_by_currency)", cockpit)
+        self.assertIn('debt-trend-${direction}', cockpit)
+        self.assertIn(".debt-trend-list", styles)
+        self.assertIn(".debt-trend-up", styles)
+        self.assertIn(".debt-trend-down", styles)
+
+    def test_cockpit_distribution_donuts_contain_center_totals(self) -> None:
+        cockpit = (MODULE_ROOT / "cockpit-view.js").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('class="donut-center"', cockpit)
+        self.assertIn('size: "78%"', cockpit)
+        self.assertIn('.donut-center strong {', styles)
+        self.assertIn('width: min(132px, 58%);', styles)
+        self.assertIn('font-size: clamp(12px, calc(1vw + 2px), 15px);', styles)
+        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=193"', app)
+        self.assertIn('href="/styles.css?v=196"', index)
+
+    def test_launch_forms_expose_and_sync_destination_context(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        transactions = (MODULE_ROOT / "transactions-view.js").read_text(encoding="utf-8")
+        cards = (MODULE_ROOT / "cards-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        for element_id in (
+            "transactionDestinationPanel",
+            "transactionFormAccount",
+            "transactionContextDestinationPanel",
+            "transactionContextDestinationLogo",
+            "cardTransactionDestinationPanel",
+            "cardTransactionCard",
+            "cardInvoiceDestinationPanel",
+            "cardInvoiceDestinationLogo",
+            "cardInvoiceDestinationNetwork",
+        ):
+            self.assertIn(f'id="{element_id}"', index)
+        self.assertIn('renderBankLogo({', transactions)
+        self.assertIn('renderBankLogo({', cards)
+        self.assertIn("syncTransactionDestinationAccount", transactions)
+        self.assertIn("renderCardTransactionDestination", cards)
+        self.assertIn("cardTransactionCard?.addEventListener", cards)
+        self.assertIn(".launch-destination-card", styles)
+        self.assertEqual(index.count('class="launch-destination-brand"'), 4)
+        self.assertEqual(index.count('class="launch-destination-details"'), 4)
+        self.assertEqual(index.count('class="launch-destination-selector launch-selection-field"'), 4)
+        self.assertEqual(index.count('class="launch-selection-field">'), 0)
+        self.assertEqual(index.count('launch-selection-field"'), 4)
+        self.assertNotIn("Contexto da consulta", index)
+        self.assertNotIn("Troque a conta sem abrir o formulário", index)
+        self.assertNotIn("Troque o cartão sem abrir o formulário", index)
+        self.assertIn(".launch-selection-field", styles)
+        selection_start = styles.index(".launch-selection-field {")
+        selection_rule = styles[selection_start:styles.index(".launch-context-field {", selection_start)]
+        self.assertIn("gap: 7px;", selection_rule)
+        self.assertIn("margin-top: 1px;", selection_rule)
+        selection_select_start = styles.index(".launch-selection-field select {")
+        context_toolbar_start = styles.index(".launch-context-toolbar {", selection_select_start)
+        selection_select_rule = styles[selection_select_start:context_toolbar_start]
+        self.assertIn("height: 40px;", selection_select_rule)
+        self.assertIn("padding: 0 32px 0 10px;", selection_select_rule)
+        self.assertEqual(index.count('class="launch-sticky-header"'), 2)
+        self.assertIn(".launch-sticky-header {", styles)
+        sticky_rule = styles[styles.index(".launch-sticky-header {"):styles.index(".launch-sticky-header .launch-context-toolbar")]
+        self.assertIn("position: sticky;", sticky_rule)
+        self.assertIn("top: 74px;", sticky_rule)
+        self.assertIn(".launch-destination-network", styles)
+        self.assertIn("attachBankLogoFallbacks", transactions)
+        self.assertIn("attachBankLogoFallbacks", cards)
+        self.assertIn('registerTransactionsView } from "./modules/transactions-view.js?v=198"', app)
+        self.assertIn('registerCardsView } from "./modules/cards-view.js?v=198"', app)
+
+    def test_sidebar_exposes_three_zones_and_reduced_menu_scroll_contract(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('<div class="app-nav-main">', index)
+        self.assertIn('<div class="app-nav-utility" aria-label="Utilidades do usuário">', index)
+        self.assertLess(index.index('class="app-nav-main"'), index.index('class="app-nav-utility"'))
+        self.assertIn('title="Preferências"', index)
+        self.assertIn('title="Recolher menu"', index)
+
+        premium_nav = styles[styles.index("/* Design system v4.5") :]
+        self.assertIn("overflow: visible", premium_nav)
+        self.assertIn("grid-template-rows: minmax(0, 1fr) auto", premium_nav)
+        self.assertIn(".nav-button:focus-visible", premium_nav)
+        self.assertIn("border-color: var(--focus-border-soft)", premium_nav)
+
+    def test_compact_desktop_adapts_sidebar_header_and_content_grid(self) -> None:
+        app_source = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('matchMedia("(max-width: 1180px)")', app_source)
+        self.assertIn('compactDesktopQuery.addEventListener("change"', app_source)
+        compact = styles[styles.index('/* Desktop compacto:'):]
+        self.assertIn("grid-template-columns: 76px minmax(0, 1fr)", compact)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", compact)
+        self.assertIn("flex-wrap: wrap", compact)
+        self.assertIn("min-width: min(240px, 26vw)", compact)
 
     def test_forms_share_action_validation_and_busy_state_contracts(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
@@ -619,6 +1002,45 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("scrollbar-gutter: stable", styles)
         self.assertIn('class="report-table-wrap"><table class="report-table consultor-table"', consultor)
 
+    def test_account_and_card_launches_share_premium_content_grammar(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertEqual(index.count("launch-section-heading"), 3)
+        for shared_class in ("launch-form-drawer", "launch-filter-toolbar"):
+            self.assertGreaterEqual(index.count(shared_class), 2, shared_class)
+            self.assertIn(f".{shared_class}", styles)
+        self.assertIn(".launch-section-heading", styles)
+        self.assertIn("launch-form-drawer-header", index)
+        self.assertIn("launch-form-drawer-body", index)
+        self.assertIn("launch-context-toolbar", index)
+        self.assertEqual(index.count('launch-context-destination-card'), 2)
+        self.assertIn('class="launch-destination-selector launch-selection-field"', index)
+        account_selector = '<select name="account_id" id="transactionAccount" form="transactionForm" required></select>'
+        self.assertIn(account_selector, index)
+        account_drawer_start = index.index('id="transactionFormDrawer"')
+        account_drawer_end = index.index("</aside>", account_drawer_start)
+        self.assertNotIn(account_selector, index[account_drawer_start:account_drawer_end])
+        card_drawer_start = index.index('id="cardTransactionFormDrawer"')
+        card_drawer_end = index.index("</aside>", card_drawer_start)
+        self.assertNotIn('id="cardInvoiceCard"', index[card_drawer_start:card_drawer_end])
+        self.assertIn('width: min(760px, calc(100vw - 20px));', styles)
+        self.assertIn("#cardLaunchesView .card-invoice-summary > div", styles)
+        self.assertIn("#transactionsView .month-balance-summary > div", styles)
+        self.assertIn("#cardLaunchesView .card-invoice-row", styles)
+        self.assertIn("#transactionsView .transaction-row", styles)
+
+    def test_unclassified_report_review_is_a_global_monthly_destination(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        reports = (MODULE_ROOT / "reports-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('data-report-tab="unclassified"', index)
+        self.assertIn('"unclassified"]', app)
+        self.assertIn('state.reportTab === "unclassified"', reports)
+        self.assertIn("Lançamentos sem classificação", reports)
+        self.assertIn("reconciledAt", reports)
+
     def test_portfolio_and_preferences_tabs_stay_below_global_header(self) -> None:
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
 
@@ -632,6 +1054,120 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn(".launch-form-sticky {\n  position: sticky;\n  top: 88px", styles)
         self.assertIn(".instructions-toolbar {\n  position: sticky;\n  top: 82px", styles)
         self.assertIn(".transaction-day-heading {\n  position: sticky;\n  top: 82px", styles)
+
+    def test_global_tabs_share_light_surface_language(self) -> None:
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn("Design system v5.18 — abas globais", styles)
+        self.assertIn("border: 1px solid var(--content-line);", styles)
+        self.assertIn("box-shadow: inset 0 -2px 0 var(--accent), var(--content-shadow);", styles)
+        self.assertIn(".trends-tabs", styles)
+        self.assertIn(".portfolio-tabs", styles)
+        self.assertIn(".report-tabs", styles)
+        self.assertIn(".notification-flyout-tabs", styles)
+        self.assertIn(".notification-flyout-tab[aria-selected=\"true\"]", styles)
+
+    def test_cockpit_consultor_and_health_share_editorial_shell(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        consultor = (MODULE_ROOT / "consultor-view.js").read_text(encoding="utf-8")
+        health = (MODULE_ROOT / "financial-health-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('class="panel cockpit-calendar-panel cockpit-analysis-panel cockpit-tab-panel"', index)
+        self.assertIn('class="panel financial-health-panel cockpit-analysis-panel cockpit-tab-panel"', index)
+        self.assertIn('class="cockpit-calendar-header cockpit-analysis-header"', index)
+        self.assertIn('class="financial-health-header cockpit-analysis-header"', index)
+        self.assertIn('<span class="eyebrow">CONSULTOR</span>', index)
+        self.assertIn('<span class="eyebrow">DIAGNÓSTICO</span>', index)
+        self.assertIn(".cockpit-analysis-panel {", styles)
+        self.assertIn(".cockpit-analysis-header {", styles)
+        self.assertIn(".cockpit-calendar-panel .consultor-workspace {", styles)
+        self.assertIn(".financial-health-panel .financial-health-content {", styles)
+        self.assertIn("bindRovingTablist", consultor)
+        self.assertIn("financialHealthGauge", health)
+        self.assertIn(".cockpit-health-summary-copy .small-button {", styles)
+        self.assertIn("display: inline-flex", styles)
+        self.assertIn("justify-content: center", styles)
+
+    def test_consultor_history_uses_the_same_editorial_shell(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('class="consultor-history-heading"', index)
+        self.assertIn('<span class="eyebrow">CONSULTOR</span>', index)
+        self.assertIn('class="consultor-history-filter"', index)
+        self.assertIn(".consultor-history-heading {", styles)
+        self.assertIn(".cockpit-calendar-panel .consultor-history-list {", styles)
+        self.assertIn("background: var(--content-surface-hover);", styles)
+
+    def test_limits_and_reports_use_editorial_states_and_compact_reflow(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        for expected in (
+            'class="module-editorial-header limits-page-intro"',
+            'class="module-editorial-header reports-page-intro"',
+            'class="panel limits-overview-panel"',
+            'class="panel limits-list-panel"',
+            'class="panel reports-overview-panel"',
+        ):
+            self.assertIn(expected, index)
+        self.assertIn("Design system v5.28 — Limites e Relatórios", styles)
+        self.assertIn("#limitsView .spending-limit-item", styles)
+        self.assertIn("#reportsView .report-rank-row", styles)
+        self.assertIn("#reportsView .statement-controls", styles)
+        self.assertIn("min-width: 680px", styles)
+
+    def test_limits_form_uses_transaction_style_flyover_and_two_column_list(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('id="limitFormDrawer" class="drawer limit-form-drawer"', index)
+        self.assertIn('id="openLimitFormButton"', index)
+        self.assertIn('class="limit-form-field-wide"', index)
+        self.assertNotIn('class="panel limits-editor-panel"', index)
+        self.assertIn(".limit-form-drawer .drawer-content", styles)
+        self.assertIn("#limitsView .spending-limit-list", styles)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr));", styles)
+        self.assertIn("#limitsView .limits-workspace {\n  align-items: stretch;", styles)
+        self.assertIn("#limitsView .limits-list-panel {\n  align-self: stretch;", styles)
+
+    def test_overlays_share_theme_surface_language(self) -> None:
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn("Design system v5.19 — superfícies de flyovers", styles)
+        self.assertIn(
+            ":is(.drawer-content, .subscription-flyover, .notification-flyout, .global-search-dialog, .command-palette-dialog, .decision-modal)",
+            styles,
+        )
+        self.assertIn("background: var(--content-surface);", styles)
+        self.assertIn(".notification-flyout-header,\n.notification-flyout-tabs,\n.notification-flyout-footer", styles)
+
+    def test_goals_share_limits_flyover_and_full_width_list_layout(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        limits = (MODULE_ROOT / "limits-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('id="goalFormDrawer" class="drawer goal-form-drawer"', index)
+        self.assertIn('id="closeGoalFormButton"', index)
+        self.assertIn('aria-controls="goalFormDrawer"', index)
+        self.assertNotIn('id="goalFormPanel"', index)
+        self.assertIn("goalFormDrawerController?.open()", limits)
+        self.assertIn(".goal-form-drawer .drawer-content", styles)
+        self.assertIn("#financialGoalsPanel .goals-workspace", styles)
+        self.assertIn("#financialGoalsPanel .financial-goal-list", styles)
+
+    def test_currency_balances_keep_numeric_values_clear_of_frame(self) -> None:
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn(".currency-section-header {", styles)
+        self.assertIn("padding: 14px 18px;", styles)
+        self.assertIn("padding: 11px 18px;", styles)
+        self.assertIn("overflow-x: hidden;", styles)
+        self.assertIn("grid-template-columns: minmax(0, 1.5fr) minmax(80px, 0.8fr) minmax(108px, auto);", styles)
+        self.assertIn("min-width: 0;", styles)
+        self.assertIn(".currency-table-row strong {\n  padding-inline-start: 6px;", styles)
+        self.assertIn("padding: 10px 18px;", styles)
 
     def test_global_search_is_bounded_keyboard_accessible_and_preserves_view_context(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
@@ -662,12 +1198,13 @@ class FrontendModuleContractTest(unittest.TestCase):
 
     def test_density_preference_is_local_persistent_and_layout_safe(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        theme_init = (WEB_ROOT / "theme-init.js").read_text(encoding="utf-8")
         app_source = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
         density_utils = (MODULE_ROOT / "density-utils.js").read_text(encoding="utf-8")
         user_admin = (MODULE_ROOT / "user-admin-view.js").read_text(encoding="utf-8")
 
-        self.assertIn('localStorage.getItem("sistemaFinanceiro.density")', index)
+        self.assertIn('localStorage.getItem("sistemaFinanceiro.density")', theme_init)
         self.assertIn('id="densityPreference"', index)
         self.assertIn('data-density-option="comfortable"', index)
         self.assertIn('data-density-option="compact"', index)
@@ -762,10 +1299,69 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("/api/portfolio/allocation-goals", portfolio)
         self.assertIn('data-portfolio-tab="goals"', index)
         self.assertIn('id="portfolioGoalsForm"', index)
-        self.assertIn('portfolio-view.js?v=163', app_source)
+        self.assertRegex(app_source, r'portfolio-view\.js\?v=\d+')
         transition_start = portfolio.index("transitionView(() => {")
         transition_end = portfolio.index("  };", transition_start)
         self.assertIn("renderActivePortfolioTab();", portfolio[transition_start:transition_end])
+
+    def test_loan_study_exposes_optional_gross_cdi_comparison_and_limitations(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
+        instructions = (MODULE_ROOT / "instructions-content.js").read_text(encoding="utf-8")
+
+        self.assertIn('id="loanCdiComparisonFields"', index)
+        self.assertIn('name="compare_cdi" type="checkbox"', index)
+        self.assertIn('id="loanStudyActionFields"', index)
+        self.assertIn('name="loan_study_type" type="radio" value="payoff"', index)
+        self.assertIn('id="loanAmortizeStudyFields" hidden', index)
+        self.assertIn('study_type: studyType', loans)
+        self.assertIn('Estudo: quitar ou investir', loans)
+        self.assertIn('compare_cdi: studyType === "payoff" || Boolean(formData.get("compare_cdi"))', loans)
+        self.assertIn("cdiComparisonMetrics(result.cdi_comparison, loan.currency)", loans)
+        self.assertIn("taxa CDI diária mais recente publicada", index)
+        self.assertIn("cenário hipotético, não uma previsão", index)
+        self.assertIn("O comparativo CDI é bruto", instructions)
+        self.assertIn("sem recomendar automaticamente quitar ou investir", instructions)
+
+    def test_import_review_displays_contextual_learned_adjustments(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        imports = (MODULE_ROOT / "imports-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('id="importSource"', index)
+        self.assertIn('value="legacy">Planilha externa (.xls/.csv)', index)
+        self.assertIn('value="ofx">Extrato bancário OFX', index)
+        self.assertIn("Ajustado nesta revisão", imports)
+        self.assertIn("Já ajustado", imports)
+        self.assertIn("edited_fields: row.editedFields || []", imports)
+        self.assertIn('data-field="categoria"', imports)
+        self.assertIn('data-field="subcategoria"', imports)
+        self.assertIn('data-field="tags" list="${tagListId}"', imports)
+        self.assertIn('descricao_original: "Descrição do arquivo (original)"', imports)
+        self.assertIn('value="${escapeHtml(value || "")}" readonly aria-readonly="true"', imports)
+        self.assertIn('descricao: "Descrição Lançamento"', imports)
+        self.assertIn("function normalizePreviewValues(row)", imports)
+        self.assertIn("row.raw?.description", imports)
+        self.assertIn('querySelectorAll("[data-field]")', imports)
+        self.assertIn("classification_options", imports)
+        self.assertIn('value="replace"', imports)
+        self.assertIn("data-duplicate-target", imports)
+        self.assertIn('data-preview-action', imports)
+        self.assertIn("Substituir campos do lançamento existente", imports)
+        self.assertIn(".import-preview-duplicate", styles)
+        self.assertIn(".import-preview-adjustment", styles)
+
+    def test_import_result_lists_every_row_in_a_compact_single_line(self) -> None:
+        imports = (MODULE_ROOT / "imports-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn("const importedRows = (result.rows || []).map", imports)
+        self.assertIn("const skippedRows = errors.map", imports)
+        self.assertIn("const rowResults = [...importedRows, ...skippedRows]", imports)
+        self.assertIn('class="import-result-list"', imports)
+        self.assertIn('class="import-result-list__status"', imports)
+        self.assertIn("grid-template-columns: auto minmax(100px, 0.8fr) auto minmax(120px, 1.2fr)", styles)
+        self.assertIn("white-space: nowrap", styles)
 
 
 if __name__ == "__main__":

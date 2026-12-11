@@ -2,13 +2,14 @@
 tipo: spec
 area: lancamentos
 status: implementado
-versao: 3.37
-atualizado: 2026-09-05
+versao: 3.56
+atualizado: 2026-11-26
 relacionados:
   - "[[contas-correntes]]"
   - "[[categorias-tags-gestao]]"
   - "[[cartoes]]"
   - "[[investimentos-portfolio]]"
+  - "[[emprestimos-quitacao]]"
   - "[[arquitetura]]"
 tags: [spec, "area/lancamentos"]
 aliases: ["Lançamentos", "Transações"]
@@ -17,7 +18,7 @@ aliases: ["Lançamentos", "Transações"]
 # Lançamentos
 
 > [!info] Status
-> **implementado** · versão: `3.37` · área: `lancamentos` · atualizado em 2026-09-05 · relacionados: [[contas-correntes]], [[categorias-tags-gestao]], [[cartoes]], [[investimentos-portfolio]]
+> **implementado** · versão: `3.56` · área: `lancamentos` · atualizado em 2026-11-26 · relacionados: [[contas-correntes]], [[categorias-tags-gestao]], [[cartoes]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
 
 ## Problema
 
@@ -30,7 +31,7 @@ Qualquer usuário autenticado localmente que registre receitas, despesas, transf
 ## Jornada
 
 1. Usuário abre a área de Lançamentos.
-2. Escolhe a conta no topo do formulário.
+2. Confirma a conta ou cartão no bloco visível de destino do formulário, podendo usar também o seletor de contexto do extrato ou da fatura.
 3. Escolhe o tipo conforme a natureza da conta: receita, despesa, investimento, transferência ou câmbio.
 4. Informa valor, data, descrição e, quando aplicável, categoria, subcategoria e tags.
 5. Para transferência ou câmbio, informa também a conta de destino.
@@ -65,6 +66,7 @@ Qualquer usuário autenticado localmente que registre receitas, despesas, transf
 - **Câmbio**: movimentação entre contas de moedas diferentes; registra valor de origem, valor de destino e cotação ajustável.
 - A prévia cambial entre duas contas é calculada no backend com precisão decimal; a interface apenas apresenta a cotação e o valor de destino devolvidos pela API.
 - Lançamentos em conta de moeda estrangeira normalizam o valor em BRL pela cotação informada manualmente; quando ela não for informada, o sistema consulta a última PTAX de venda disponível até a data do lançamento. Se a PTAX estiver indisponível, o usuário deve informar a cotação manualmente.
+- Na listagem do Extrato de Contas, lançamentos de contas em moeda estrangeira exibem apenas o valor na moeda configurada da conta, sem linha auxiliar de conversão para BRL. A normalização em BRL continua sendo usada internamente para cálculos, projeções e relatórios.
 - Valor deve ser maior que zero.
 - Categoria é obrigatória para receitas, despesas e investimentos. Transferências e câmbio não exigem categoria.
 - Em novos lançamentos, descrições com histórico exato e confiança suficiente podem preencher categoria e subcategoria sem sobrescrever escolhas manuais. Ver [[classificacao-assistida]].
@@ -76,6 +78,7 @@ Qualquer usuário autenticado localmente que registre receitas, despesas, transf
 - **Exclusão em cascata** (`scope=future`): remove recursivamente todos os lançamentos futuros não conciliados da mesma série, revertendo os respectivos impactos nos saldos.
 - A escolha de edição/exclusão em cascata deve usar modal com ações explícitas, como `Apenas este lançamento`, `Este e os próximos`, `Excluir apenas este`, `Excluir este e os próximos` e `Voltar`.
 - A marcação de média (`use_average`) em lançamentos recorrentes é persistida em todas as ocorrências geradas da série.
+- Lançamentos recorrentes em contas podem usar a frequência diária, criando uma ocorrência em cada dia corrido a partir da data inicial, inclusive fins de semana e feriados. O valor segue as regras gerais: fixo ou média dos últimos lançamentos quando `use_average` está ativa.
 - Ao editar uma ocorrência de uma série recorrente, o checkbox de cálculo pela média permanece habilitado e reflete a marcação da ocorrência; o usuário pode ativar ou desativar a flag no próprio formulário de edição.
 - Se a flag de média for **alterada** ao salvar a edição de uma série recorrente — ativada agora (série sem a marcação) ou desmarcada (série que a tinha ativa) —, o sistema não exibe o modal de escopo e aplica a alteração automaticamente a todas as ocorrências futuras não conciliadas: ao ativar, a marcação é persistida nelas e seus valores são recalculados pela média dos últimos 12 lançamentos com a mesma descrição normalizada, mesmo tipo e mesma categoria/subcategoria; ao desmarcar, a marcação é removida e os valores mantêm o informado no formulário, sem recálculo.
 - Se a flag de média **não for alterada** na edição (permanecendo ativa ou inativa), o sistema mantém o modal de escopo (`Apenas este lançamento` / `Este e os próximos`); escolhendo os próximos em série com a flag ativa, os valores futuros são recalculados pela média; escolhendo apenas este, somente a ocorrência atual muda.
@@ -83,9 +86,18 @@ Qualquer usuário autenticado localmente que registre receitas, despesas, transf
 - Se `use_average` não estiver ativo e a série nunca tiver tido a flag ativa, o comportamento atual de edição/exclusão em cascata se mantém.
 - Lançamentos parcelados exibem índice e total (`1/36`, `2/36`...) sem reiniciar a contagem em edições pontuais.
 - A tela de Lançamentos organiza o formulário em uma composição compacta, mantendo todos os campos relevantes visíveis na edição, sem blocos contextuais escurecidos (inclusive nos campos de renda fixa).
+- O formulário de lançamento deve exibir um bloco destacado de **Destino do lançamento** com logo, nome e moeda da conta ou cartão atual. O bloco deve conter um seletor visível sincronizado com o seletor de contexto do extrato/fatura, para que a troca feita no formulário atualize também a origem da listagem.
+- No formulário de conta, o destino identifica a conta onde o lançamento será registrado; no formulário de cartão, identifica o cartão, emissor, bandeira quando disponível e competência da fatura. Falhas de correspondência de logo usam o fallback visual compartilhado de bancos e bandeiras.
+- Os blocos de destino de Conta e Cartão devem usar a mesma composição visual: marca à esquerda, identificação no centro e seletor na mesma posição à direita; a bandeira do cartão pode aparecer como detalhe sobreposto sem deslocar os demais elementos.
+- Os seletores de contexto da consulta e de destino do lançamento em Contas e Cartões devem usar o mesmo campo compacto, alinhado à direita e sem texto explicativo redundante ocupando a área de seleção.
+- O cabeçalho operacional acima dos gráficos de histórico, incluindo ação de novo lançamento, navegação mensal e seletor de Conta/Cartão, deve permanecer fixo durante a rolagem do Extrato de Contas e da Fatura de Cartões.
+- O seletor de Conta/Cartão da tela e o seletor correspondente do formulário devem compartilhar altura, tipografia, espaçamento interno e comportamento visual, mantendo apenas a largura adaptada ao seu contexto.
+- Os seletores da tela de Conta e da Fatura de Cartões também devem exibir a mesma marca/logo, identificação, metadados e detalhe de bandeira usados nos respectivos formulários, mantendo uma única leitura visual do destino selecionado.
 - A modalidade de renda fixa (Pós-fixada, Pré-fixada, Híbrida) é escolhida em combo na linha do Indexador, com o botão de ajuda (?) alinhado inline ao rótulo Modalidade.
 - O formulário de renda fixa não exibe os atalhos de presets (100% do CDI, 120% do CDI, IPCA + 6,5%) — a modalidade, o indexador e a taxa são preenchidos diretamente; marcadores tipo checkbox (média histórica e reserva de emergência) aparecem como checkbox simples, sem moldura tipo pill.
-- O campo Valor fica logo abaixo da Descrição e acima de Categoria/Subcategoria, mantendo posição estável no formulário independentemente do tipo de lançamento; em investimento, o campo **Valor investido** ocupa exatamente a mesma posição (o campo Valor fica oculto), de forma que o valor aparece na mesma altura em todos os tipos de lançamento.
+- O campo Valor fica logo abaixo da Descrição e acima de Categoria/Subcategoria, mantendo posição estável no formulário independentemente do tipo de lançamento; em investimento, **Total debitado da conta** ocupa exatamente a mesma posição (o campo Valor fica oculto), de forma que o valor aparece na mesma altura em todos os tipos de lançamento.
+- Em investimento, o campo é rotulado **Total debitado da conta** e representa o valor efetivamente descontado do saldo, já incluindo corretagem, emolumentos, impostos da operação e outros custos. Um ícone de informação junto ao rótulo explica que os campos de custos opcionais apenas detalham esse total e não são somados novamente ao custo da posição; podem ficar em branco ou zero quando não houver cobrança.
+- Quando quantidade e preço unitário estão disponíveis em um aporte, o formulário exibe apenas o produto como referência compacta do valor bruto negociado. Um ícone de informação explica a comparação com o total debitado e os custos; essa referência é informativa e não altera os valores persistidos.
 - Câmbio, transferência e o agrupamento geral de investimento não usam bloco contextual: os campos aparecem como linhas diretas, como as demais linhas simples do formulário.
 - Linhas simples do formulário (Valor, Repetição, Recorrência e Média) dispensam o bloco contextual escurecido e o título em caixa alta, aparecendo como linhas de campo diretas para aumentar a densidade e reduzir repetição de rótulos — os blocos ficam reservados a grupos com múltiplos campos.
 - O formulário de lançamento fica mais largo que o padrão (até 460px) e equilibra os espaços laterais: o mesmo espaço à esquerda entre o formulário e o menu e à direita entre o formulário e o extrato, sem encostar no menu.
@@ -150,6 +162,7 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - Dado um lançamento em moeda estrangeira sem cotação manual, quando criado ou importado, então o valor em BRL usa a última PTAX de venda disponível até a data do lançamento.
 - Dado um lançamento em conta de moeda estrangeira, quando o formulário é aberto, então a cotação é pré-preenchida com a última PTAX disponível até a data; se a PTAX estiver indisponível, um campo de cotação manual visível aparece com a moeda da conta e nenhum valor falso (ex.: 1,0) é enviado.
 - Dado um lançamento em moeda estrangeira sendo editado, quando a data ou a conta mudam, então a cotação armazenada é preservada e não é sobrescrita automaticamente pela PTAX.
+- Dado um lançamento em conta de moeda estrangeira, quando exibido na listagem do Extrato de Contas, então mostra somente o valor na moeda da conta e não exibe uma segunda linha convertida para BRL.
 - Dado um lançamento excluído, quando consultado, o saldo volta ao estado anterior.
 - Dado `scope=future` na exclusão, quando executado, as parcelas/recorrências futuras não conciliadas são removidas e os saldos revertidos.
 - Dado `apply_to_future` na edição, quando executado, os dados e saldos das ocorrências futuras não conciliadas são atualizados.
@@ -177,6 +190,23 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - Dado o tipo Investimento com categoria Renda Fixa selecionado, quando o usuário aciona o ícone de ajuda, então vê orientação contextual para pré-fixada, pós-fixada e híbrida sem alterar o alinhamento dos campos.
 - Dado o tipo Investimento com categoria Renda Fixa selecionado, quando o usuário escolhe a modalidade por chips, então o valor do formulário é atualizado como se o `select` nativo tivesse sido alterado.
 - Dado o tipo Investimento com categoria Renda Fixa selecionado, quando o usuário alterna modalidade, então o campo de taxa muda rótulo e placeholder para a unidade correta.
+- Dado o usuário visualizando Lançamentos de Contas, quando a tela é exibida, então cabeçalho, formulário, resumo de saldo, filtros e listagem usam a mesma gramática visual premium da tela de Lançamentos de Cartões, sem alterar os filtros, a conciliação ou os dados apresentados.
+- Dado o usuário visualizando Lançamentos de Contas, quando aciona `Novo lançamento` ou edita uma linha, então o formulário completo abre em flyover lateral com todos os campos condicionais, mensagens, validações e regras atuais preservados.
+- Dado o usuário visualizando o formulário de Lançamentos de Contas em um flyover estreito, quando campos de investimento, câmbio, empréstimo ou validações são exibidos, então os grupos respondem à largura real do painel e os avisos ocupam a linha completa sem sobrepor controles.
+- Dado o usuário visualizando Lançamentos de Contas, quando troca a conta no seletor de contexto fora do flyover, então o extrato, o saldo e os filtros da conta selecionada são atualizados sem abrir o formulário.
+- Dado o usuário abrindo o formulário de Lançamentos de Contas, quando uma conta está selecionada, então o bloco **Destino do lançamento** exibe sua logo, nome, moeda e seletor visível.
+- Dado o usuário trocando a conta no seletor visível do formulário de Lançamentos de Contas, quando a troca é feita, então o extrato, o saldo e o seletor de contexto passam a usar a nova conta.
+- Dado o usuário abrindo o formulário de Lançamentos de Cartões, quando um cartão está selecionado, então o bloco **Destino do lançamento** exibe nome, emissor, moeda, competência da fatura e logos disponíveis do emissor e da bandeira.
+- Dado uma conta, emissor ou bandeira sem logo catalogada, quando o bloco de destino é exibido, então o fallback visual compartilhado aparece sem ocultar o nome ou impedir o lançamento.
+- Dado o usuário alternando entre Lançamentos de Contas e Lançamentos de Cartões, quando os formulários são exibidos, então os respectivos blocos de destino mantêm a mesma hierarquia, alinhamento e posição do seletor.
+- Dado o usuário visualizando Lançamentos de Contas ou de Cartões, quando o contexto da consulta é exibido, então aparece apenas o seletor compacto de Conta ou Cartão, sem o bloco textual “Contexto da consulta” e sua instrução auxiliar.
+- Dado o usuário rolando o Extrato de Contas ou a Fatura de Cartões, quando o gráfico e a lista avançam pela tela, então o cabeçalho operacional permanece visível e o botão de novo lançamento continua acionável sem retornar ao topo.
+- Dado o usuário comparando o seletor da tela com o seletor do formulário, quando ambos são exibidos em Conta ou Cartão, então controles têm a mesma altura, fonte, padding e hierarquia de rótulo.
+- Dado o usuário visualizando o Extrato de Contas ou a Fatura de Cartões, quando o seletor de destino é renderizado, então ele exibe logo, nome, moeda/emissor e, para cartão, a bandeira, com o mesmo conjunto de elementos do formulário correspondente.
+- Dado o usuário visualizando Lançamentos de Contas em um desktop compacto, quando abre o flyover, então ele usa largura confortável de até `760px` sem comprimir os campos relacionados e continua responsivo em viewports menores.
+- Dado o usuário preenchendo o flyover de Lançamentos, quando compara campos de texto, data e seleção, então os controles mantêm a mesma altura, ritmo vertical e alinhamento, inclusive no modo compacto.
+- Dado qualquer formulário com campos em linhas ou grupos condicionais, quando o usuário visualiza os campos, então os rótulos, controles, mensagens e ações mantêm espaçamento vertical consistente; ações sem campo próprio não exibem um rótulo vazio apenas para reservar espaço.
+- Dado um lançamento de investimento classificado como Fundo de Investimentos ou Previdência Privada, quando o formulário exibe CNPJ e a ação `Buscar cota`, então a ação aparece alinhada ao campo sem o rótulo visual redundante `Cota`.
 - Dado o tipo Investimento com categoria Renda Fixa selecionado, quando o usuário aciona um atalho comum, então modalidade, indexador e taxa são preenchidos e o resumo do título é atualizado.
 - Dado o tipo Investimento com categoria Renda Fixa selecionado, quando modalidade, indexador ou taxa mudam, então a confirmação compacta reflete a configuração atual sem ocupar espaço de ajuda permanente.
 - Dado um novo lançamento de conta em preenchimento, quando o usuário aciona `Cancelar`, então o formulário é limpo e volta ao estado inicial sem criar lançamento.
@@ -196,6 +226,7 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - Dado o usuário preenchendo ou editando um lançamento, quando o tipo ou categoria exige campos específicos, então os campos aparecem em blocos contextuais claramente rotulados e os campos não aplicáveis permanecem ocultos/desabilitados sem deixar espaços vazios no formulário.
 - Dado o usuário visualizando Lançamentos, quando o painel superior é exibido, então o gráfico e os saldos previsto/conciliado usam apresentação compacta para deixar mais área útil para a lista.
 - Dado uma lista mensal com filtros, quando exibida, então busca, filtro de conciliação e contador ficam destacados antes dos grupos diários.
+- Dado o usuário visualizando uma tela de lançamentos, quando a listagem é exibida, então contexto selecionado, busca, filtro de conciliação e contador seguem uma hierarquia visual única, com leitura preservada em desktop compacto.
 - Dado uma lista agrupada por dia, quando exibida, então os cabeçalhos diários, contadores, linhas e subtotais usam hierarquia visual compacta e preservam ações, metadados e valores sem ocultar informações importantes.
 - Dado um lançamento recorrente existente sendo editado, quando o formulário é aberto, então o checkbox de cálculo pela média permanece habilitado e reflete a marcação da ocorrência.
 - Dado um lançamento recorrente existente sem `use_average` sendo editado, quando o usuário marca a opção de média e salva, então o sistema não exibe o modal de escopo, aplica a alteração a todas as ocorrências futuras não conciliadas, persiste a marcação nelas e recalcula seus valores pela média dos últimos 12 lançamentos com a mesma descrição, tipo e categoria/subcategoria.
@@ -215,6 +246,22 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - Dado o mesmo histórico financeiro, quando a projeção otimizada é calculada, então todos os saldos e indicadores de reserva correspondem ao cálculo de referência, inclusive em transferências e faturas pagas.
 - Dado um mês recente em cache, quando o usuário retorna a ele, então o app reaproveita a fatia válida; uma resposta de outro mês não substitui o selecionado.
 - Dado uma conta com lançamentos em competências anteriores, quando o Extrato consulta `month` e `account_id`, então recebe apenas as linhas do mês solicitado e preserva os saldos acumulados fornecidos pela projeção backend.
+- Dado um lançamento avulso de despesa categorizado pela identidade estável `loan_payment`, quando a conta possui moeda compatível com empréstimos ativos, então o formulário permite associação opcional a um contrato mesmo que o usuário tenha renomeado a categoria, e a gravação cria apenas o lançamento original da conta.
+- Dado um lançamento de conta definido como recorrente diário, quando a série é gerada, então as datas avançam um dia corrido por ocorrência, inclusive fins de semana, mantendo o limite existente de 120 ocorrências.
+- Dado um lançamento recorrente diário de conta com cálculo pela média ativo, quando há histórico compatível, então todas as ocorrências geradas usam a média dos até 12 lançamentos mais recentes e preservam `use_average`; sem histórico, mantêm o valor informado.
+- Dado o tipo Investimento, quando o formulário é exibido, então o valor aparece como `Total debitado da conta`, acompanhado de ícone de informação focável que explica a inclusão e o detalhamento dos custos sem soma duplicada.
+- Dado um aporte com quantidade e preço unitário preenchidos, quando qualquer um desses campos muda, então a referência quantidade × preço é atualizada e apresentada de forma compacta como valor bruto informativo na moeda da conta; um ícone de informação explica seu uso.
+- Dado os campos de custos de um aporte, quando o usuário não teve cobrança, então pode deixá-los em branco ou zero; o campo de impostos é identificado como `Impostos da operação` e o título dos custos oferece essa orientação por ícone de informação.
+- Dado o formulário de aporte, quando as orientações sobre total, referência bruta ou custos são necessárias, então elas aparecem ao passar o ponteiro ou focar por teclado o ícone `i`, sem texto auxiliar permanente ocupando espaço.
+- Dado uma parcela de série de despesa categorizada como `loan_payment`, quando o usuário edita essa parcela e a associa a um empréstimo, então somente essa ocorrência recebe o vínculo, sem alterar as demais parcelas; lançamentos de série de outras categorias continuam sem associação a empréstimos. Ver [[emprestimos-quitacao]] v0.61.
+
+## Plano de implementação — clareza de custos em aportes
+
+- [x] Exibir as orientações de total, valor bruto e custos sob demanda em ícones de informação focáveis, removendo as linhas de texto auxiliares permanentes.
+
+- [x] Identificar o campo como total debitado e associar a orientação de inclusão dos custos.
+- [x] Exibir quantidade × preço como referência informativa quando ambos forem preenchidos.
+- [x] Explicitar opcionalidade dos custos e identificar impostos da operação, sem alterar regras financeiras ou dados persistidos.
 
 ## Plano de implementação desta correção
 
@@ -224,7 +271,34 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - [x] Implementar os comportamentos descritos sem alterar regras financeiras.
 - [x] Testar sucesso, falha, concorrência e contratos de apresentação aplicáveis.
 
+## Plano de implementação — recorrência diária
+
+- [x] Especificar a frequência diária como dias corridos e reutilizar o cálculo de média já existente.
+- [x] Habilitar a frequência no formulário de Lançamentos de Contas e no núcleo de recorrência, mantendo a série limitada a 120 ocorrências.
+- [x] Preservar compatibilidade de frequências e séries existentes; validar sintaxe do Python e JavaScript.
+
 ## Changelog
+
+- `3.56` — 2026-11-26 — Reutiliza nos seletores do Extrato e da Fatura o mesmo conjunto visual de logo, identificação e metadados dos formulários de lançamento.
+- `3.55` — 2026-11-26 — Equaliza o estilo calculado dos seletores de Conta/Cartão da tela e dos formulários, incluindo altura, tipografia e padding.
+- `3.54` — 2026-11-26 — Fixa o cabeçalho operacional de Contas e Cartões acima dos gráficos para manter Novo lançamento, mês e seletor acessíveis durante a rolagem.
+- `3.53` — 2026-11-26 — Remove o texto redundante do contexto da consulta e unifica o campo compacto de seleção de Conta/Cartão entre toolbar e formulário.
+- `3.52` — 2026-11-26 — Unifica o layout dos blocos de destino de Conta e Cartão, mantendo logo/marca, identificação e seletor alinhados na mesma composição.
+- `3.51` — 2026-11-26 — Torna o destino do lançamento visível dentro dos formulários de conta e cartão, com seletor sincronizado, logos, moeda e competência da fatura para reduzir lançamentos no contexto errado.
+- `3.50` — 2026-11-26 — Harmoniza o espaçamento vertical de todos os campos e grupos condicionais dos formulários e remove o rótulo redundante acima de `Buscar cota`.
+- `3.49` — 2026-11-26 — Uniformiza a altura de inputs, seletores e datas no flyover de Lançamentos, incluindo a densidade compacta.
+- `3.48` — 2026-11-26 — Refina a camada visual de Lançamentos com contexto de consulta, toolbar em três níveis, contador hierárquico e linhas com metadados mais leves, sem alterar filtros ou regras financeiras.
+- `3.47` — 2026-11-25 — Mantém o seletor de conta fora do flyover para troca de contexto independente e amplia o painel de lançamento para até `760px`.
+- `3.46` — 2026-11-24 — Move o formulário de Lançamentos de Contas para flyover lateral e melhora a densidade responsiva de campos, avisos e validações.
+- `3.45` — 2026-11-24 — Uniformiza a camada visual de Lançamentos de Contas com a tela de Lançamentos de Cartões, preservando comportamento e contratos existentes.
+- `3.44` — 2026-11-11 — Parcelas de série da categoria `loan_payment` podem ser associadas a um contrato de empréstimo ao serem editadas individualmente ([[emprestimos-quitacao]] v0.61).
+- `3.43` — 2026-10-20 — Move orientações do formulário de aportes para tooltips acessíveis e reduz a referência bruta ao valor calculado.
+
+- `3.42` — 2026-10-20 — Formulário de aporte identifica o total debitado da conta, explica o detalhamento dos custos opcionais e apresenta referência bruta por quantidade × preço unitário.
+- `3.41` — 2026-10-12 — Listagem do Extrato de Contas para contas em moeda estrangeira passa a exibir apenas o valor na moeda configurada da conta, removendo a linha auxiliar de conversão para BRL.
+- `3.40` — 2026-09-27 — Lançamentos de Contas passam a aceitar recorrência diária, inclusive fins de semana, com a opção existente de valor médio.
+- `3.39` — 2026-09-24 — Associação ao empréstimo identifica a categoria por ID/identidade semântica persistente, independente do texto exibido.
+- `3.38` — 2026-09-24 — Formulário de lançamento permite associar uma despesa avulsa da categoria Empréstimos ao contrato correspondente, sem criar movimento duplicado.
 
 - `3.37` — 2026-09-05 — Reforçada a presença do degradê contínuo sob o gráfico de saldos no tema claro, mantendo a linha e o término da área legíveis sem criar bloco opaco.
 - `3.36` — 2026-09-05 — Gráfico de saldo passa a compartilhar com a Evolução de Relatórios o preenchimento vertical contínuo do ApexCharts; realizado e previsão usam a mesma família cromática, preservando a linha futura pontilhada.

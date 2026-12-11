@@ -1,5 +1,6 @@
 import { bindRovingTablist, syncRovingTabState, transitionView } from "./tab-utils.js";
 import { createLoadPolicy } from "./load-policy.js";
+import { clearLocalModel, getLocalModelStatus, prepareLocalModel, refreshLocalModel } from "./webllm-client.js?v=192";
 
 export function registerUserAdminView(context) {
   const {
@@ -20,6 +21,9 @@ export function registerUserAdminView(context) {
   let consultorSettings = null;
   let backupRestoreToken = "";
   let backupRestorePasswordInMemory = "";
+  let localModelCatalog = [];
+  let localModelStatusPollTimer = null;
+  let localModelStatusRequest = null;
   const preferencesLoadPolicy = createLoadPolicy();
 
   function loadPreferences({ force = false } = {}) {
@@ -171,13 +175,18 @@ export function registerUserAdminView(context) {
     const customProvider = isAICustomProvider();
     const preset = currentAIPreset();
     const authType = elements.aiConfigAuthType?.value || preset?.auth_type || "bearer";
-    const requiresApiKey = authType === "bearer";
+    const remoteProvider = ["openai", "anthropic", "google", "deepseek"].includes(elements.aiConfigProvider?.value);
+    // spec: tendencias-saude-financeira v2.26 — critério 2
+    // Provedores remotos conhecidos sempre precisam expor a chave, ainda que
+    // uma configuração anterior tenha deixado o seletor de autenticação em estado local.
+    const requiresApiKey = remoteProvider || authType === "bearer";
     elements.aiConfigCustomFields.hidden = false;
     setAIFieldVisibility(elements.aiConfigBaseUrlField, customProvider);
     setAIFieldVisibility(elements.aiConfigAuthTypeField, customProvider);
     setAIFieldVisibility(elements.aiConfigModelField, true);
     setAIFieldVisibility(elements.aiConfigApiKeyField, requiresApiKey);
-    setAIFieldVisibility(elements.aiConfigTimeoutField, customProvider);
+    // spec: tendencias-saude-financeira v2.27 — timeout visível também para provedores remotos predefinidos
+    setAIFieldVisibility(elements.aiConfigTimeoutField, customProvider || remoteProvider);
     setAIFieldVisibility(elements.aiConfigTemperatureField, customProvider);
     setAIFieldVisibility(elements.aiConfigMaxTokensField, customProvider);
   }
@@ -198,12 +207,171 @@ export function registerUserAdminView(context) {
     }
   }
 
-  async function loadAIConfigStatus({ loadConsultor = true } = {}) {
+  function setLocalModelStatus(text, tone = "") {
+    if (!elements.aiLocalModelStatus) return;
+    elements.aiLocalModelStatus.textContent = text;
+    elements.aiLocalModelStatus.className = `form-help ${tone}`.trim();
+  }
+
+  function setLocalModelControls({ cached = false, loading = false } = {}) {
+    if (elements.aiLocalModel) {
+      elements.aiLocalModel.disabled = loading || localModelCatalog.length === 0;
+    }
+    if (elements.aiLocalModelDownload) {
+      elements.aiLocalModelDownload.disabled = cached || loading;
+    }
+    if (elements.aiLocalModelClear) {
+      elements.aiLocalModelClear.disabled = !cached || loading;
+    }
+    if (elements.aiLocalModelRefresh) {
+      elements.aiLocalModelRefresh.disabled = loading || localModelCatalog.length === 0;
+    }
+  }
+
+  // spec: consultor/consultor v2.60 — critérios de sincronização do preparo em segundo plano
+  function stopLocalModelStatusPolling() {
+    if (localModelStatusPollTimer !== null) {
+      clearTimeout(localModelStatusPollTimer);
+      localModelStatusPollTimer = null;
+    }
+  }
+
+  function scheduleLocalModelStatusRefresh(status) {
+    stopLocalModelStatusPolling();
+    if (!status?.loading || state.view !== "user") return;
+    localModelStatusPollTimer = setTimeout(() => {
+      localModelStatusPollTimer = null;
+      refreshLocalModelStatus();
+    }, 1000);
+  }
+
+  function selectedLocalModelId() {
+    return elements.aiLocalModel?.value || "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
+  }
+
+  function selectedLocalModel() {
+    return localModelCatalog.find((model) => model.id === selectedLocalModelId()) || null;
+  }
+
+  function renderLocalModelOptions(models, selectedId) {
+    if (!elements.aiLocalModel) return;
+    localModelCatalog = Array.isArray(models) ? models : [];
+    elements.aiLocalModel.replaceChildren();
+    localModelCatalog.forEach((model) => {
+      const option = document.createElement("option");
+      option.value = model.id;
+      option.textContent = `${model.label} · ${model.estimated_vram} · ${model.description}`;
+      elements.aiLocalModel.append(option);
+    });
+    const preferred = localModelCatalog.some((model) => model.id === selectedId)
+      ? selectedId
+      : localModelCatalog[0]?.id;
+    if (preferred) elements.aiLocalModel.value = preferred;
+    setLocalModelControls();
+  }
+
+  function renderLocalModelHelp() {
+    const model = selectedLocalModel();
+    if (!elements.aiLocalModelHelp || !model) return;
+    elements.aiLocalModelHelp.textContent = `${model.description} Memória estimada: ${model.estimated_vram}. O download fica no cache privado deste navegador e desta origem.`;
+  }
+
+  function waitForNextPaint() {
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+  }
+
+  async function refreshLocalModelStatus() {
+    if (!elements.aiLocalModelStatus) return;
+    if (localModelStatusRequest) return localModelStatusRequest;
+    const request = (async () => {
+      try {
+        const status = await getLocalModelStatus(selectedLocalModelId());
+        const model = selectedLocalModel();
+        renderLocalModelHelp();
+        if (status.timed_out) {
+          setLocalModelStatus("O preparo do modelo local excedeu 60 segundos e foi encerrado. Tente novamente ou atualize o cache.", "error");
+        } else if (!status.supported) {
+          setLocalModelStatus("WebGPU não está disponível neste navegador. Use o botão para verificar novamente após habilitá-la.", "error");
+        } else if (status.ready) {
+          setLocalModelStatus(`Modelo ${model?.label || status.modelId} pronto neste navegador.`, "success");
+        } else if (!status.adapter_available) {
+          setLocalModelStatus("O navegador expõe WebGPU, mas não disponibilizou um adaptador para esta página.", "error");
+        } else if (status.loading) {
+          setLocalModelStatus("O engine do modelo local está sendo preparado neste navegador…");
+        } else if (status.cached) {
+          setLocalModelStatus(`Modelo ${model?.label || status.modelId} baixado neste navegador; será preparado na primeira análise.`);
+        } else {
+          setLocalModelStatus(`O modelo ${model?.label || status.modelId} ainda não foi baixado neste navegador.`);
+        }
+        setLocalModelControls(status);
+        scheduleLocalModelStatusRefresh(status);
+      } catch (error) {
+        stopLocalModelStatusPolling();
+        setLocalModelStatus("Não foi possível verificar o modelo local. Clique em Baixar modelo local para tentar o preparo.", "error");
+        setLocalModelControls();
+      }
+    })();
+    const trackedRequest = request.finally(() => {
+      if (localModelStatusRequest === trackedRequest) localModelStatusRequest = null;
+    });
+    localModelStatusRequest = trackedRequest;
+    return trackedRequest;
+  }
+
+  async function handleLocalModelDownload() {
+    setLocalModelControls({ loading: true });
+    setLocalModelStatus("Iniciando o modelo local… o navegador pode levar alguns segundos para preparar o download.");
+    // spec: consultor/consultor v2.51 — critério de preparo explícito do modelo local
+    // Safari pode bloquear a pintura enquanto cria um module worker pesado. Ceder um frame
+    // deixa o estado de preparo visível antes de carregar o runtime do WebLLM.
+    await waitForNextPaint();
+    try {
+      await prepareLocalModel((progress) => setLocalModelStatus(progress), selectedLocalModelId());
+      setLocalModelStatus(`Modelo ${selectedLocalModel()?.label || "local"} pronto neste navegador.`, "success");
+      await refreshLocalModelStatus();
+    } catch (error) {
+      setLocalModelStatus(error.message, "error");
+      setLocalModelControls();
+    }
+  }
+
+  async function handleLocalModelClear() {
+    setLocalModelControls({ loading: true });
+    try {
+      await clearLocalModel(selectedLocalModelId());
+      setLocalModelStatus("Modelo local removido deste navegador.", "success");
+      await refreshLocalModelStatus();
+    } catch (error) {
+      setLocalModelStatus("Não foi possível remover o modelo local deste navegador.", "error");
+      setLocalModelControls();
+    }
+  }
+
+  async function handleLocalModelRefresh() {
+    setLocalModelControls({ loading: true });
+    setLocalModelStatus("Atualizando o modelo local… o cache selecionado será reconstruído.");
+    await waitForNextPaint();
+    try {
+      await refreshLocalModel((progress) => setLocalModelStatus(progress), selectedLocalModelId());
+      setLocalModelStatus(`Modelo ${selectedLocalModel()?.label || "local"} atualizado neste navegador.`, "success");
+      await refreshLocalModelStatus();
+    } catch (error) {
+      setLocalModelStatus(error.message, "error");
+      setLocalModelControls();
+    }
+  }
+
+  async function loadAIConfigStatus({ loadConsultor = true, provider = "" } = {}) {
     if (!elements.aiConfigForm) {
       return;
     }
     try {
-      const status = await api("/api/ai-settings");
+      const providerQuery = provider ? `?provider=${encodeURIComponent(provider)}` : "";
+      const [status, execution] = await Promise.all([
+        api(`/api/ai-settings${providerQuery}`), api("/api/ai-execution-settings"),
+      ]);
       aiConfigPresets = status.presets || [];
       elements.aiConfigEnabled.checked = status.enabled === true;
       elements.aiConfigProvider.value = status.provider || "custom";
@@ -220,7 +388,13 @@ export function registerUserAdminView(context) {
       if (elements.aiConfigMaxTokens) {
         elements.aiConfigMaxTokens.value = String(status.max_tokens || 700);
       }
+      if (elements.consultorExecutionPriority) {
+        elements.consultorExecutionPriority.value = execution.execution_priority || "local_primeiro";
+      }
+      renderLocalModelOptions(execution.local_models, execution.local_model_id);
+      renderLocalModelHelp();
       renderAIConfigFields();
+      await refreshLocalModelStatus();
       if (status.configured && status.enabled) {
         setMessage(elements.aiConfigMessage, "IA ativada para reescrita de resumo.", "success");
       } else if (status.configured) {
@@ -253,8 +427,23 @@ export function registerUserAdminView(context) {
       data.base_url = "";
       data.auth_type = aiConfigPresets.find((item) => item.provider === data.provider)?.auth_type || "bearer";
     }
+    const priority = elements.consultorExecutionPriority?.value || "local_primeiro";
+    const needsRemoteConsent = data.enabled && priority !== "somente_local";
+    const consent = needsRemoteConsent ? await aiRemoteConsentAccepted() : false;
+    if (needsRemoteConsent && !consent) {
+      setMessage(elements.aiConfigMessage, "A IA remota não foi ativada sem consentimento.", "error");
+      return;
+    }
     try {
       const status = await api("/api/ai-settings", { method: "PUT", body: data });
+      await api("/api/ai-execution-settings", {
+        method: "PUT",
+        body: {
+          execution_priority: priority,
+          data_access_consent: consent,
+          local_model_id: selectedLocalModelId(),
+        },
+      });
       elements.aiConfigApiKey.value = "";
       aiConfigPresets = status.presets || aiConfigPresets;
       await loadAIConfigStatus();
@@ -272,20 +461,14 @@ export function registerUserAdminView(context) {
     try {
       const status = await api("/api/consultor/config");
       consultorSettings = status;
-      const aiReady = status.ai_configured && status.ai_enabled;
       elements.consultorEnabled.checked = status.consultor_enabled === true;
       elements.consultorInvestorProfile.value = status.investor_profile || "moderado";
-      setConsultorConfigEnabled(aiReady);
+      setConsultorConfigEnabled(true);
       if (status.available) {
         setMessage(elements.consultorConfigMessage, "Consultor ativado.", "success");
-      } else if (!aiReady) {
-        setMessage(elements.consultorConfigMessage, "Configure e ative a IA antes de habilitar o Consultor.", "");
       } else if (!status.consultor_enabled) {
-        setMessage(elements.consultorConfigMessage, "Consultor desligado.", "");
-      } else if (!status.data_access_consent) {
-        setMessage(elements.consultorConfigMessage, "Consentimento de dados pendente.", "");
       } else {
-        setMessage(elements.consultorConfigMessage, "Consultor indisponível.", "");
+        setMessage(elements.consultorConfigMessage, "Consultor usa a IA local quando disponível.", "");
       }
     } catch (error) {
       setMessage(elements.consultorConfigMessage, error.message, "error");
@@ -305,23 +488,23 @@ export function registerUserAdminView(context) {
     }
   }
 
-  async function consultorConsentAccepted() {
-    if (consultorSettings?.data_access_consent) {
+  async function aiRemoteConsentAccepted() {
+    const execution = await api("/api/ai-execution-settings");
+    if (execution.data_access_consent) {
       return true;
     }
     if (!decisionModal?.choose) {
       return false;
     }
     const choice = await decisionModal.choose({
-      title: "Habilitar Consultor",
+      title: "Autorizar IA remota",
       message: (
-        "O Consultor enviará para a IA configurada apenas dados financeiros agregados e minimizados do app, "
-        + "como carteira, score, tendências, vencimentos e limites relevantes ao card escolhido. "
-        + "Senhas, chaves de API e o Perfil Complementar criptografado em repouso não são enviados integralmente. "
+        "As funções que precisarem de fallback remoto enviarão apenas dados financeiros agregados e minimizados do app. "
+        + "Senhas, chaves de API e dados criptografados em repouso não são enviados integralmente. "
         + "As respostas têm caráter educacional e não executam alterações nos seus dados."
       ),
       actions: [
-        { value: true, label: "Aceitar e habilitar", variant: "primary" },
+        { value: true, label: "Aceitar e autorizar", variant: "primary" },
         { value: false, label: "Cancelar", variant: "ghost" },
       ],
     });
@@ -331,10 +514,6 @@ export function registerUserAdminView(context) {
   async function handleConsultorConfigSubmit(event) {
     event.preventDefault();
     setMessage(elements.consultorConfigMessage, "");
-    if (!(consultorSettings?.ai_configured && consultorSettings?.ai_enabled)) {
-      setMessage(elements.consultorConfigMessage, "Configure e ative a IA antes de habilitar o Consultor.", "error");
-      return;
-    }
     const wantsEnabled = elements.consultorEnabled ? elements.consultorEnabled.checked : false;
     if (!wantsEnabled && consultorSettings?.consultor_enabled) {
       const confirmed = await confirmConsultorDisable();
@@ -344,19 +523,12 @@ export function registerUserAdminView(context) {
         return;
       }
     }
-    const consent = wantsEnabled ? await consultorConsentAccepted() : false;
-    if (wantsEnabled && !consent) {
-      elements.consultorEnabled.checked = false;
-      setMessage(elements.consultorConfigMessage, "Consultor não habilitado sem consentimento.", "error");
-      return;
-    }
     try {
       const status = await api("/api/consultor/config", {
         method: "POST",
         body: {
           consultor_enabled: wantsEnabled,
           investor_profile: elements.consultorInvestorProfile ? elements.consultorInvestorProfile.value : "moderado",
-          data_access_consent: consent,
         },
       });
       consultorSettings = status;
@@ -748,13 +920,22 @@ export function registerUserAdminView(context) {
   }
   if (elements.aiConfigForm) {
     elements.aiConfigForm.addEventListener("submit", handleAIConfigSubmit);
-    elements.aiConfigProvider.addEventListener("change", () => {
-      applyAIPreset();
-      renderAIConfigFields();
+    elements.aiConfigProvider.addEventListener("change", async () => {
+      await loadAIConfigStatus({
+        loadConsultor: false,
+        provider: elements.aiConfigProvider.value,
+      });
     });
     if (elements.aiConfigAuthType) {
       elements.aiConfigAuthType.addEventListener("change", renderAIConfigFields);
     }
+    elements.aiLocalModelDownload?.addEventListener("click", handleLocalModelDownload);
+    elements.aiLocalModelRefresh?.addEventListener("click", handleLocalModelRefresh);
+    elements.aiLocalModelClear?.addEventListener("click", handleLocalModelClear);
+    elements.aiLocalModel?.addEventListener("change", () => {
+      renderLocalModelHelp();
+      refreshLocalModelStatus();
+    });
   }
   if (elements.consultorConfigForm) {
     elements.consultorConfigForm.addEventListener("submit", handleConsultorConfigSubmit);
@@ -798,6 +979,8 @@ export function registerUserAdminView(context) {
     loadConsultorProfile,
     loadMaisRetornoConfigStatus,
     loadBackupSettings,
+    switchUserTab,
+    stopLocalModelStatusPolling,
     syncThemePreference,
     syncDensityPreference,
   };

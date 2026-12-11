@@ -1,0 +1,38 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - dependencies
+  categories:
+    - title: "Novidades para quem usa"
+      labels:
+        - enhancement
+        - feature
+        - Semver-Minor
+    - title: "Correções e confiabilidade"
+      labels:
+        - bug
+        - bugfix
+        - fix
+        - Semver-Patch
+    - title: "Segurança e privacidade"
+      labels:
+        - security
+        - privacy
+    - title: "Migração de dados"
+      labels:
+        - migration
+        - data-migration
+        - database
+        - schema
+        - breaking-change
+        - Semver-Major
+    - title: "Documentação e manutenção"
+      labels:
+        - documentation
+        - docs
+        - chore
+        - refactor
+    - title: "Outras mudanças"
+      labels:
+        - "*"

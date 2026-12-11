@@ -51,6 +51,10 @@ export function registerCardsView({
     archivedCreditCardList,
     cancelCreditCardEditButton,
     cardInvoiceCard,
+    cardInvoiceDestinationLogo,
+    cardInvoiceDestinationNetwork,
+    cardInvoiceDestinationName,
+    cardInvoiceDestinationMeta,
     cardInvoiceMonthLabel,
     previousCardInvoiceButton,
     todayCardInvoiceButton,
@@ -70,8 +74,15 @@ export function registerCardsView({
     cardInvoiceSearch,
     cardInvoiceStatusFilterButtons,
     cardTransactionForm,
+    cardTransactionFormDrawerController,
+    openCardTransactionFormButton,
     cardTransactionFormTitle,
     cardTransactionType,
+    cardTransactionCard,
+    cardTransactionDestinationLogo,
+    cardTransactionDestinationNetwork,
+    cardTransactionDestinationName,
+    cardTransactionDestinationMeta,
     cardTransactionCategory,
     cardTransactionSubcategory,
     cardClassificationSuggestion,
@@ -94,11 +105,18 @@ export function registerCardsView({
     subcategoryInput: cardTransactionSubcategory,
     messageElement: cardClassificationSuggestion,
     renderSubcategories: renderCardTransactionSubcategories,
+    sourceType: "credit_card",
+    getSourceId: () => cardTransactionForm.elements.credit_card_id.value,
   });
 
   creditCardForm.addEventListener("submit", handleCreditCardSubmit);
   creditCardForm.elements.currency.addEventListener("change", renderCreditCardPreferredPaymentAccounts);
   cardInvoiceCard.addEventListener("change", handleCardInvoiceCardChange);
+  cardTransactionCard?.addEventListener("change", () => {
+    if (!cardInvoiceCard || cardTransactionCard.value === cardInvoiceCard.value) return;
+    cardInvoiceCard.value = cardTransactionCard.value;
+    void handleCardInvoiceCardChange();
+  });
   cardInvoiceList.addEventListener("click", handleCardInvoiceListClick);
   if (cardInvoiceSearch) {
     cardInvoiceSearch.addEventListener("input", () => {
@@ -141,7 +159,14 @@ export function registerCardsView({
   cardTransactionForm.elements.description.addEventListener("input", classificationSuggestion.schedule);
   cardSeriesKind.addEventListener("change", updateCardSeriesState);
   cancelCreditCardEditButton.addEventListener("click", resetCreditCardForm);
-  cancelCardTransactionEditButton.addEventListener("click", resetCardTransactionForm);
+  openCardTransactionFormButton?.addEventListener("click", () => {
+    resetCardTransactionForm();
+    cardTransactionFormDrawerController?.open();
+  });
+  cancelCardTransactionEditButton.addEventListener("click", () => {
+    resetCardTransactionForm();
+    cardTransactionFormDrawerController?.close();
+  });
 
 
   async function loadCreditCards() {
@@ -211,6 +236,8 @@ export function registerCardsView({
 
   async function handleCardInvoiceCardChange() {
     state.selectedCreditCardId = cardInvoiceCard.value;
+    cardTransactionForm.elements.credit_card_id.value = state.selectedCreditCardId;
+    classificationSuggestion.schedule();
     setMessage(cardInvoiceMessage, "");
     await loadCardInvoice();
     renderCreditCards();
@@ -265,6 +292,7 @@ export function registerCardsView({
       resetCardTransactionForm();
       await refreshCardLaunches();
       setMessage(cardInvoiceMessage, isEditing ? "Lançamento do cartão atualizado." : "Lançamento do cartão salvo.", "success");
+      cardTransactionFormDrawerController?.close();
     } catch (error) {
       setMessage(cardInvoiceMessage, error.message, "error");
     } finally {
@@ -278,6 +306,26 @@ export function registerCardsView({
     const data = formData(cardInvoicePaymentForm);
     data.credit_card_id = state.selectedCreditCardId;
     data.invoice_month = state.cardInvoiceMonth;
+    try {
+      const { revolving_loans: revolvingLoans = [] } = await api("/api/revolving-loans");
+      const revolving = revolvingLoans.find((item) => String(item.source_card_id) === String(state.selectedCreditCardId) && item.status === "active");
+      if (revolving) {
+        const resolution = await decisionModal.choose({
+          title: "Como foi encerrado o rotativo?",
+          message: "A fatura será paga pela conta e o acompanhamento do saldo rotativo será encerrado. Escolha o motivo; nenhuma movimentação extra será criada.",
+          actions: [
+            { value: "paid", label: "Quitação definitiva", variant: "primary" },
+            { value: "swapped", label: "Troca de dívida", variant: "ghost" },
+            { value: null, label: "Voltar", variant: "ghost" },
+          ],
+        });
+        if (!resolution) return;
+        data.revolving_resolution = resolution;
+      }
+    } catch (error) {
+      setMessage(cardInvoiceMessage, error.message, "error");
+      return;
+    }
     setFormBusy(cardInvoicePaymentForm, true);
     try {
       await api("/api/credit-card-invoice/pay", { method: "POST", body: data });
@@ -510,7 +558,7 @@ export function registerCardsView({
     cardTransactionFormTitle.textContent = "Editar lançamento no cartão";
     cancelCardTransactionEditButton.hidden = false;
     cardTransactionForm.querySelector('button[type="submit"]').textContent = "Salvar alterações";
-    cardTransactionForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    cardTransactionFormDrawerController?.open();
   }
 
   function updateCardSeriesState() {
@@ -566,6 +614,7 @@ export function registerCardsView({
     cardInvoicePaymentForm.elements.credit_card_id.value = state.selectedCreditCardId;
     cardInvoicePaymentForm.elements.invoice_month.value = state.cardInvoiceMonth;
     const card = selectedCreditCard();
+    renderCardTransactionDestination(card);
     if (!card) {
       renderCardInvoiceHistory(null);
       cardInvoiceTotal.textContent = formatMoney(0, "BRL");
@@ -574,6 +623,7 @@ export function registerCardsView({
       cardInvoiceDueDate.textContent = "--";
       cardPaymentDate.value = "";
       cardTransactionForm.querySelector('button[type="submit"]').disabled = true;
+      if (openCardTransactionFormButton) openCardTransactionFormButton.disabled = true;
       payCardInvoiceButton.disabled = true;
       payPartialCardInvoiceButton.hidden = true;
       updateCardInvoiceOpenCount();
@@ -595,6 +645,7 @@ export function registerCardsView({
     }
     const alreadyPaid = state.cardInvoicePayments.length > 0;
     cardTransactionForm.querySelector('button[type="submit"]').disabled = alreadyPaid;
+    if (openCardTransactionFormButton) openCardTransactionFormButton.disabled = alreadyPaid;
     payCardInvoiceButton.disabled = total <= 0 || alreadyPaid || !cardPaymentAccount.value;
     payCardInvoiceButton.textContent = alreadyPaid ? "Fatura paga" : "Pagar fatura integral";
     payPartialCardInvoiceButton.hidden = alreadyPaid || total <= 0 || !cardPaymentAccount.value;
@@ -618,9 +669,55 @@ export function registerCardsView({
       `<option value="${card.id}">${escapeHtml(card.name)} (${escapeHtml(card.currency)})</option>`
     )).join("");
     cardInvoiceCard.innerHTML = options || '<option value="">Cadastre um cartão</option>';
+    if (cardTransactionCard) {
+      cardTransactionCard.innerHTML = options || '<option value="">Cadastre um cartão</option>';
+    }
     cardInvoiceCard.disabled = state.creditCards.length === 0;
+    if (cardTransactionCard) cardTransactionCard.disabled = state.creditCards.length === 0;
     if (state.selectedCreditCardId) {
       cardInvoiceCard.value = state.selectedCreditCardId;
+      if (cardTransactionCard) cardTransactionCard.value = state.selectedCreditCardId;
+    }
+  }
+
+  function renderCardTransactionDestination(card) {
+    const destinationViews = [
+      {
+        logo: cardTransactionDestinationLogo,
+        network: cardTransactionDestinationNetwork,
+        name: cardTransactionDestinationName,
+        meta: cardTransactionDestinationMeta,
+      },
+      {
+        logo: cardInvoiceDestinationLogo,
+        network: cardInvoiceDestinationNetwork,
+        name: cardInvoiceDestinationName,
+        meta: cardInvoiceDestinationMeta,
+      },
+    ];
+    destinationViews.forEach(({ logo, network, name, meta }) => {
+      if (name) {
+        name.textContent = card?.name || "Selecione um cartão";
+      }
+      if (meta) {
+        meta.textContent = card
+          ? `${card.issuer || "Emissor não informado"} · ${card.currency} · Fatura ${formatMonthShortLabel(state.cardInvoiceMonth)}`
+          : "O cartão e a fatura serão definidos pelo contexto.";
+      }
+      if (logo) {
+        logo.innerHTML = renderBankLogo({
+          name: card?.issuer,
+          fallbackTitle: card?.name || "Cartão",
+        });
+        attachBankLogoFallbacks(logo);
+      }
+      if (network) {
+        network.innerHTML = renderCardNetworkLogo({ name: card?.network });
+        attachBankLogoFallbacks(network);
+      }
+    });
+    if (cardTransactionCard) {
+      cardTransactionCard.value = card ? String(card.id) : "";
     }
   }
 
@@ -672,6 +769,9 @@ export function registerCardsView({
     }
     cardTransactionCategory.disabled = categories.length === 0;
     cardTransactionForm.querySelector('button[type="submit"]').disabled = categories.length === 0 || !state.selectedCreditCardId;
+    if (openCardTransactionFormButton) {
+      openCardTransactionFormButton.disabled = categories.length === 0 || !state.selectedCreditCardId || state.cardInvoicePayments.length > 0;
+    }
     renderCardTransactionSubcategories();
   }
 

@@ -58,25 +58,26 @@ import {
 import { applyTheme, setTheme, storedTheme, toggleTheme } from "./modules/theme-utils.js";
 import { applyDensity, setDensity, storedDensity, toggleDensity } from "./modules/density-utils.js";
 import { registerAuthView } from "./modules/auth-view.js";
-import { registerUserAdminView } from "./modules/user-admin-view.js";
+import { registerUserAdminView } from "./modules/user-admin-view.js?v=181";
 import { registerClassificationsView } from "./modules/classifications-view.js";
-import { registerLimitsView } from "./modules/limits-view.js";
-import { registerReportsView } from "./modules/reports-view.js";
+import { registerLimitsView } from "./modules/limits-view.js?v=4";
+import { registerReportsView } from "./modules/reports-view.js?v=3";
 import { registerImportsView } from "./modules/imports-view.js";
-import { registerCockpitView } from "./modules/cockpit-view.js";
+import { registerCockpitView } from "./modules/cockpit-view.js?v=193";
 import { registerAccountsView } from "./modules/accounts-view.js";
-import { registerCardsView } from "./modules/cards-view.js";
-import { registerPortfolioView } from "./modules/portfolio-view.js?v=163";
-import { registerTransactionsView } from "./modules/transactions-view.js";
-import { registerSimulationsView } from "./modules/simulations-view.js";
+import { registerCardsView } from "./modules/cards-view.js?v=198";
+import { registerPortfolioView } from "./modules/portfolio-view.js?v=165";
+import { registerTransactionsView } from "./modules/transactions-view.js?v=198";
+import { registerSimulationsView } from "./modules/simulations-view.js?v=2";
 import { registerOperationHistoryView } from "./modules/operation-history-view.js";
+import { registerLoansView } from "./modules/loans-view.js?v=2";
 import { registerInstructionsView } from "./modules/instructions-view.js";
 import { registerGlobalSearch } from "./modules/global-search.js";
 import { registerCommandPalette } from "./modules/command-palette.js";
-import { initializeOverlayUX } from "./modules/overlay-utils.js";
+import { createDrawerController, initializeOverlayUX } from "./modules/overlay-utils.js";
 import { initializeDataUX } from "./modules/data-ux.js";
 import { applyMasks, destroyMasks } from "./modules/input-mask.js";
-import { createAppState, resetSessionData } from "./modules/app-state.js";
+import { createAppState, resetSessionData } from "./modules/app-state.js?v=2";
 import { createAppDataLoader } from "./modules/app-data-loader.js";
 
 applyTheme();
@@ -88,13 +89,13 @@ initializeDataUX();
 applyMasks();
 
 const decisionModal = createDecisionModal();
+const state = createAppState({ currentMonth: currentMonthValue() });
 
 configureApi({
   onUnauthorized: handleSessionExpired,
   onMutation: handleDataMutation,
+  isAuthenticated: () => Boolean(state.user),
 });
-
-const state = createAppState({ currentMonth: currentMonthValue() });
 
 const authView = document.querySelector("#authView");
 const dashboardView = document.querySelector("#dashboardView");
@@ -124,6 +125,10 @@ const creditCardList = document.querySelector("#creditCardList");
 const archivedCreditCardList = document.querySelector("#archivedCreditCardList");
 const cancelCreditCardEditButton = document.querySelector("#cancelCreditCardEditButton");
 const cardInvoiceCard = document.querySelector("#cardInvoiceCard");
+const cardInvoiceDestinationLogo = document.querySelector("#cardInvoiceDestinationLogo");
+const cardInvoiceDestinationNetwork = document.querySelector("#cardInvoiceDestinationNetwork");
+const cardInvoiceDestinationName = document.querySelector("#cardInvoiceDestinationName");
+const cardInvoiceDestinationMeta = document.querySelector("#cardInvoiceDestinationMeta");
 const cardInvoiceMonthLabel = document.querySelector("#cardInvoiceMonthLabel");
 const previousCardInvoiceButton = document.querySelector("#previousCardInvoiceButton");
 const todayCardInvoiceButton = document.querySelector("#todayCardInvoiceButton");
@@ -141,8 +146,17 @@ const payPartialCardInvoiceButton = document.querySelector("#payPartialCardInvoi
 const cardInvoiceMessage = document.querySelector("#cardInvoiceMessage");
 const cardInvoiceOpenCount = document.querySelector("#cardInvoiceOpenCount");
 const cardTransactionForm = document.querySelector("#cardTransactionForm");
+const cardTransactionFormDrawer = document.querySelector("#cardTransactionFormDrawer");
+const cardTransactionFormDrawerOverlay = document.querySelector("#cardTransactionFormDrawerOverlay");
+const openCardTransactionFormButton = document.querySelector("#openCardTransactionFormButton");
+const closeCardTransactionFormButton = document.querySelector("#closeCardTransactionFormButton");
 const cardTransactionFormTitle = document.querySelector("#cardTransactionFormTitle");
 const cardTransactionType = document.querySelector("#cardTransactionType");
+const cardTransactionCard = document.querySelector("#cardTransactionCard");
+const cardTransactionDestinationLogo = document.querySelector("#cardTransactionDestinationLogo");
+const cardTransactionDestinationNetwork = document.querySelector("#cardTransactionDestinationNetwork");
+const cardTransactionDestinationName = document.querySelector("#cardTransactionDestinationName");
+const cardTransactionDestinationMeta = document.querySelector("#cardTransactionDestinationMeta");
 const cardTransactionCategory = document.querySelector("#cardTransactionCategory");
 const cardTransactionSubcategory = document.querySelector("#cardTransactionSubcategory");
 const cardClassificationSuggestion = document.querySelector("#cardClassificationSuggestion");
@@ -159,8 +173,20 @@ const cardInvoiceSearch = document.querySelector("#cardInvoiceSearch");
 const cardInvoiceStatusFilterButtons = document.querySelectorAll("[data-card-invoice-status-filter]");
 const cancelCardTransactionEditButton = document.querySelector("#cancelCardTransactionEditButton");
 const transactionForm = document.querySelector("#transactionForm");
+const transactionFormDrawer = document.querySelector("#transactionFormDrawer");
+const transactionFormDrawerOverlay = document.querySelector("#transactionFormDrawerOverlay");
+const openTransactionFormButton = document.querySelector("#openTransactionFormButton");
+const closeTransactionFormButton = document.querySelector("#closeTransactionFormButton");
 const transactionFormTitle = document.querySelector("#transactionFormTitle");
+const transactionFormAccount = document.querySelector("#transactionFormAccount");
+const transactionDestinationLogo = document.querySelector("#transactionDestinationLogo");
+const transactionDestinationName = document.querySelector("#transactionDestinationName");
+const transactionDestinationMeta = document.querySelector("#transactionDestinationMeta");
+const transactionContextDestinationLogo = document.querySelector("#transactionContextDestinationLogo");
+const transactionContextDestinationName = document.querySelector("#transactionContextDestinationName");
+const transactionContextDestinationMeta = document.querySelector("#transactionContextDestinationMeta");
 const transactionMessage = document.querySelector("#transactionMessage");
+const transactionListMessage = document.querySelector("#transactionListMessage");
 const transactionList = document.querySelector("#transactionList");
 const transactionTagOptions = document.querySelector("#transactionTagOptions");
 const categoryForm = document.querySelector("#categoryForm");
@@ -177,6 +203,10 @@ const tagSearch = document.querySelector("#tagSearch");
 const categoryListSummary = document.querySelector("#categoryListSummary");
 const tagListSummary = document.querySelector("#tagListSummary");
 const limitForm = document.querySelector("#limitForm");
+const limitFormDrawer = document.querySelector("#limitFormDrawer");
+const limitFormDrawerOverlay = document.querySelector("#limitFormDrawerOverlay");
+const openLimitFormButton = document.querySelector("#openLimitFormButton");
+const closeLimitFormButton = document.querySelector("#closeLimitFormButton");
 const limitFormTitle = document.querySelector("#limitFormTitle");
 const limitCategory = document.querySelector("#limitCategory");
 const limitSubcategory = document.querySelector("#limitSubcategory");
@@ -190,6 +220,34 @@ const spendingLimitList = document.querySelector("#spendingLimitList");
 const previousLimitMonthButton = document.querySelector("#previousLimitMonthButton");
 const nextLimitMonthButton = document.querySelector("#nextLimitMonthButton");
 const cancelLimitEditButton = document.querySelector("#cancelLimitEditButton");
+const limitsTabButtons = document.querySelectorAll("[data-limits-tab]");
+const limitsTabPanels = document.querySelectorAll("[data-limits-panel]");
+const goalForm = document.querySelector("#goalForm");
+const goalFormDrawer = document.querySelector("#goalFormDrawer");
+const goalFormDrawerOverlay = document.querySelector("#goalFormDrawerOverlay");
+const closeGoalFormButton = document.querySelector("#closeGoalFormButton");
+const newGoalButton = document.querySelector("#newGoalButton");
+const goalFormTitle = document.querySelector("#goalFormTitle");
+const goalTargetDateField = document.querySelector("#goalTargetDateField");
+const goalYieldMode = document.querySelector("#goalYieldMode");
+const goalYieldPercentageField = document.querySelector("#goalYieldPercentageField");
+const cancelGoalEditButton = document.querySelector("#cancelGoalEditButton");
+const goalMessage = document.querySelector("#goalMessage");
+const financialGoalList = document.querySelector("#financialGoalList");
+const emergencyReserveTotal = document.querySelector("#emergencyReserveTotal");
+const emergencyReserveComponents = document.querySelector("#emergencyReserveComponents");
+const activeGoalsCount = document.querySelector("#activeGoalsCount");
+const goalsReservedTotal = document.querySelector("#goalsReservedTotal");
+const goalsMonthlyTotal = document.querySelector("#goalsMonthlyTotal");
+const uncoveredGoalsCount = document.querySelector("#uncoveredGoalsCount");
+const goalActionPanel = document.querySelector("#goalActionPanel");
+const goalActionEyebrow = document.querySelector("#goalActionEyebrow");
+const goalActionTitle = document.querySelector("#goalActionTitle");
+const closeGoalActionButton = document.querySelector("#closeGoalActionButton");
+const goalMovementForm = document.querySelector("#goalMovementForm");
+const goalFundingForm = document.querySelector("#goalFundingForm");
+const goalFundingSource = document.querySelector("#goalFundingSource");
+const goalActionMessage = document.querySelector("#goalActionMessage");
 const reportMonthLabel = document.querySelector("#reportMonthLabel");
 const previousReportMonthButton = document.querySelector("#previousReportMonthButton");
 const nextReportMonthButton = document.querySelector("#nextReportMonthButton");
@@ -236,21 +294,14 @@ const portfolioCurrentSummary = document.querySelector("#portfolioCurrentSummary
 const portfolioResultSummary = document.querySelector("#portfolioResultSummary");
 const portfolioReturnSummary = document.querySelector("#portfolioReturnSummary");
 const portfolioDayResultSummary = document.querySelector("#portfolioDayResultSummary");
-const portfolioReturnChartBtn = document.querySelector("#portfolioReturnChartBtn");
-const portfolioReturnDrawer = document.querySelector("#portfolioReturnDrawer");
-const portfolioReturnDrawerOverlay = document.querySelector("#portfolioReturnDrawerOverlay");
-const portfolioReturnDrawerCloseBtn = document.querySelector("#portfolioReturnDrawerCloseBtn");
-const portfolioReturnDrawerTitle = document.querySelector("#portfolioReturnDrawerTitle");
 const portfolioGroupDrawer = document.querySelector("#portfolioGroupDrawer");
 const portfolioGroupDrawerOverlay = document.querySelector("#portfolioGroupDrawerOverlay");
 const portfolioGroupDrawerCloseBtn = document.querySelector("#portfolioGroupDrawerCloseBtn");
 const portfolioGroupDrawerTitle = document.querySelector("#portfolioGroupDrawerTitle");
 const portfolioGroupDrawerList = document.querySelector("#portfolioGroupDrawerList");
-const portfolioReturnChart = document.querySelector("#portfolioReturnChart");
-const portfolioReturnXLabels = document.querySelector("#portfolioReturnXLabels");
-const portfolioReturnYAxis = document.querySelector("#portfolioReturnYAxis");
-const portfolioReturnLegend = document.querySelector("#portfolioReturnLegend");
-const portfolioReturnNotice = document.querySelector("#portfolioReturnNotice");
+const portfolioEvolutionChart = document.querySelector("#portfolioEvolutionChart");
+const portfolioEvolutionLegend = document.querySelector("#portfolioEvolutionLegend");
+const portfolioEvolutionStatus = document.querySelector("#portfolioEvolutionStatus");
 const portfolioPositionCount = document.querySelector("#portfolioPositionCount");
 const portfolioMessage = document.querySelector("#portfolioMessage");
 const portfolioTypeList = document.querySelector("#portfolioTypeList");
@@ -268,6 +319,7 @@ const portfolioGoalsMessage = document.querySelector("#portfolioGoalsMessage");
 const portfolioGroupFilter = document.querySelector("#portfolioGroupFilter");
 const portfolioTabButtons = document.querySelectorAll("[data-portfolio-tab]");
 const importForm = document.querySelector("#importForm");
+const importSource = document.querySelector("#importSource");
 const importTarget = document.querySelector("#importTarget");
 const importAccount = document.querySelector("#importAccount");
 const importAccountLabel = document.querySelector("#importAccountLabel");
@@ -325,10 +377,17 @@ const aiConfigTimeout = document.querySelector("#aiConfigTimeout");
 const aiConfigTemperature = document.querySelector("#aiConfigTemperature");
 const aiConfigMaxTokens = document.querySelector("#aiConfigMaxTokens");
 const aiConfigMessage = document.querySelector("#aiConfigMessage");
+const aiLocalModelStatus = document.querySelector("#aiLocalModelStatus");
+const aiLocalModel = document.querySelector("#aiLocalModel");
+const aiLocalModelDownload = document.querySelector("#aiLocalModelDownload");
+const aiLocalModelRefresh = document.querySelector("#aiLocalModelRefresh");
+const aiLocalModelClear = document.querySelector("#aiLocalModelClear");
+const aiLocalModelHelp = document.querySelector("#aiLocalModelHelp");
 const userPrefTabs = document.querySelector(".user-pref-tabs");
 const consultorConfigForm = document.querySelector("#consultorConfigForm");
 const consultorEnabled = document.querySelector("#consultorEnabled");
 const consultorInvestorProfile = document.querySelector("#consultorInvestorProfile");
+const consultorExecutionPriority = document.querySelector("#consultorExecutionPriority");
 const consultorConfigMessage = document.querySelector("#consultorConfigMessage");
 const consultorProfileForm = document.querySelector("#consultorProfileForm");
 const consultorProfileAge = document.querySelector("#consultorProfileAge");
@@ -365,7 +424,7 @@ const backupRestoreConfirmButton = document.querySelector("#backupRestoreConfirm
 const backupRestoreMessage = document.querySelector("#backupRestoreMessage");
 const clearLaunchesMessage = document.querySelector("#clearLaunchesMessage");
 const deleteUserMessage = document.querySelector("#deleteUserMessage");
-const monthlyPlanningList = document.querySelector("#monthlyPlanningList");
+const monthlyBudgetSummary = document.querySelector("#monthlyBudgetSummary");
 const installmentDebtList = document.querySelector("#installmentDebtList");
 const transactionType = document.querySelector("#transactionType");
 const transactionAccount = document.querySelector("#transactionAccount");
@@ -379,6 +438,7 @@ const transferExchangeRate = document.querySelector("#transferExchangeRate");
 const investmentOperationFields = document.querySelector("#investmentOperationFields");
 const investmentAmount = document.querySelector("#investmentAmount");
 const investmentAmountRow = document.querySelector("#investmentAmountRow");
+const investmentGrossReference = document.querySelector("#investmentGrossReference");
 const investmentFundFields = document.querySelector("#investmentFundFields");
 const fetchInvestmentFundQuoteButton = document.querySelector("#fetchInvestmentFundQuoteButton");
 const investmentFundQuoteHint = document.querySelector("#investmentFundQuoteHint");
@@ -420,6 +480,8 @@ const monthExpense = document.querySelector("#monthExpense");
 const monthInvestment = document.querySelector("#monthInvestment");
 const savingsRate = document.querySelector("#savingsRate");
 const cockpitRoot = document.querySelector("#cockpitView");
+const cockpitHealthSummary = document.querySelector("#cockpitHealthSummary");
+const cockpitTrendSummaryContent = document.querySelector("#cockpitTrendSummaryContent");
 const cockpitTabs = document.querySelectorAll("[data-cockpit-tab]");
 const cockpitSummaryPanel = document.querySelector("#cockpitSummaryPanel");
 const cockpitMonthLabel = document.querySelector("#cockpitMonthLabel");
@@ -433,6 +495,10 @@ const cockpitPortfolioMaturityAlert = document.querySelector("#cockpitPortfolioM
 const cockpitVersionAlert = document.querySelector("#cockpitVersionAlert");
 const cockpitVersionAlertVersion = document.querySelector("#cockpitVersionAlertVersion");
 const cockpitVersionAlertDismiss = document.querySelector("#cockpitVersionAlertDismiss");
+const cockpitNegativeBalanceNotice = document.querySelector("#cockpitNegativeBalanceNotice");
+const cockpitNegativeBalanceNoticeTitle = document.querySelector("#cockpitNegativeBalanceNoticeTitle");
+const cockpitNegativeBalanceNoticeDescription = document.querySelector("#cockpitNegativeBalanceNoticeDescription");
+const cockpitNegativeBalanceNoticeAction = document.querySelector("#cockpitNegativeBalanceNoticeAction");
 const cockpitCriticalNotifications = document.querySelector("#cockpitCriticalNotifications");
 const cockpitInformationalNotifications = document.querySelector("#cockpitInformationalNotifications");
 const cockpitCombinedNotifications = document.querySelector("#cockpitCombinedNotifications");
@@ -459,6 +525,7 @@ const financialHealthContent = document.querySelector("#financialHealthContent")
 const trendsPanel = document.querySelector("#trendsPanel");
 const trendsContent = document.querySelector("#trendsContent");
 const trendsMeta = document.querySelector("#trendsMeta");
+const trendsTabs = document.querySelectorAll("[data-trends-tab]");
 const topExpensesChart = document.querySelector("#topExpensesChart");
 const cashDistributionChart = document.querySelector("#cashDistributionChart");
 const previousMonthButton = document.querySelector("#previousMonthButton");
@@ -512,6 +579,7 @@ const moduleViews = {
   cardLaunches: document.querySelector("#cardLaunchesView"),
   transactions: document.querySelector("#transactionsView"),
   portfolio: document.querySelector("#portfolioView"),
+  loans: document.querySelector("#loansView"),
   limits: document.querySelector("#limitsView"),
   simulations: document.querySelector("#simulationsView"),
   reports: document.querySelector("#reportsView"),
@@ -530,7 +598,8 @@ const viewTitles = {
   cardLaunches: ["Lançamentos", "Fatura de Cartões"],
   transactions: ["Lançamentos", "Extrato de Contas"],
   portfolio: ["Gestão", "Portfólio"],
-  limits: ["Gestão", "Limite de gastos"],
+  loans: ["Gestão", "Empréstimos e Financiamentos"],
+  limits: ["Gestão", "Limites"],
   simulations: ["Gestão", "Efeito Borboleta"],
   reports: ["Gestão", "Relatórios"],
   classifications: ["Gestão", "Categorias e tags"],
@@ -548,6 +617,7 @@ const CONTEXTUAL_HELP_TOPICS = {
   cardLaunches: "lancar-compras-cartao",
   transactions: "primeiro-lancamento",
   portfolio: "entender-portfolio",
+  loans: "emprestimos-quitacao",
   limits: "limites-gastos",
   simulations: "simulacao-borboleta",
   reports: "relatorios",
@@ -675,6 +745,18 @@ const classificationsView = registerClassificationsView({
   },
 });
 
+const limitFormDrawerController = createDrawerController({
+  drawer: limitFormDrawer,
+  closeButton: closeLimitFormButton,
+  overlay: limitFormDrawerOverlay,
+});
+
+const goalFormDrawerController = createDrawerController({
+  drawer: goalFormDrawer,
+  closeButton: closeGoalFormButton,
+  overlay: goalFormDrawerOverlay,
+});
+
 const limitsView = registerLimitsView({
   state,
   elements: {
@@ -692,7 +774,15 @@ const limitsView = registerLimitsView({
     previousLimitMonthButton,
     nextLimitMonthButton,
     cancelLimitEditButton,
+    limitFormDrawerController,
+    openLimitFormButton,
     cockpitLimitAlert,
+    limitsTabButtons, limitsTabPanels, goalForm, goalFormDrawerController, newGoalButton, goalFormTitle, goalTargetDateField,
+    goalYieldMode, goalYieldPercentageField,
+    cancelGoalEditButton, goalMessage, financialGoalList, emergencyReserveTotal,
+    emergencyReserveComponents, activeGoalsCount, goalsReservedTotal, goalsMonthlyTotal,
+    uncoveredGoalsCount, goalActionPanel, goalActionEyebrow, goalActionTitle,
+    closeGoalActionButton, goalMovementForm, goalFundingForm, goalFundingSource, goalActionMessage,
   },
   navButtons,
   api,
@@ -709,6 +799,16 @@ const limitsView = registerLimitsView({
   escapeHtml,
   onLimitsChanged: renderCockpit,
   goToLimits: () => showModule("limits"),
+  onNavigateToReport: ({ month, categoryId, subcategoryId, label }) => {
+    state.reportMonth = month;
+    state.reportTab = subcategoryId ? "subcategories" : "categories";
+    state.reportFocus = {
+      categoryId: String(categoryId || ""),
+      subcategoryId: subcategoryId ? String(subcategoryId) : "",
+      label: label || "",
+    };
+    showModule("reports");
+  },
 });
 
 const reportsView = registerReportsView({
@@ -748,6 +848,7 @@ const importsView = registerImportsView({
   state,
   elements: {
     importForm,
+    importSource,
     importTarget,
     importAccount,
     importAccountLabel,
@@ -804,6 +905,9 @@ const cockpitView = registerCockpitView({
     monthInvestment,
     savingsRate,
     cockpitRoot,
+    cockpitHealthSummary,
+    cockpitTrendSummaryContent,
+    monthlyBudgetSummary,
     cockpitTabs,
     cockpitSummaryPanel,
     cockpitMonthLabel,
@@ -811,7 +915,6 @@ const cockpitView = registerCockpitView({
     todayCockpitMonthButton,
     nextCockpitMonthButton,
     currencyList,
-    monthlyPlanningList,
     installmentDebtList,
     topExpensesChart,
     cashDistributionChart,
@@ -820,6 +923,10 @@ const cockpitView = registerCockpitView({
     cockpitVersionAlert,
     cockpitVersionAlertVersion,
     cockpitVersionAlertDismiss,
+    cockpitNegativeBalanceNotice,
+    cockpitNegativeBalanceNoticeTitle,
+    cockpitNegativeBalanceNoticeDescription,
+    cockpitNegativeBalanceNoticeAction,
     cockpitCriticalNotifications,
     cockpitInformationalNotifications,
     cockpitCombinedNotifications,
@@ -846,6 +953,7 @@ const cockpitView = registerCockpitView({
     trendsPanel,
     trendsContent,
     trendsMeta,
+    trendsTabs,
   },
   api,
   currentMonthValue,
@@ -890,6 +998,12 @@ const cockpitView = registerCockpitView({
     state.portfolioHighlightId = String(positionId);
     showModule("portfolio");
   },
+  // spec: frontend/frontend-modularizacao v4.41 — critério 6
+  onNavigateToLimits: async (month) => {
+    if (isValidMonthValue(month)) state.limitMonth = month;
+    await loadSpendingLimits();
+    showModule("limits");
+  },
   onNotificationAction: async (action) => {
     const params = action?.params || {};
     if (action?.route === "limits") {
@@ -901,7 +1015,37 @@ const cockpitView = registerCockpitView({
     if (action?.route === "transactions") {
       if (isValidMonthValue(params.month)) state.transactionMonth = params.month;
       if (params.account_id) state.selectedAccountId = String(params.account_id);
+      state.transactionStatusFilter = ["all", "pending", "reconciled"].includes(params.status) ? params.status : "all";
       showModule("transactions");
+      return;
+    }
+    if (action?.route === "reports") {
+      if (isValidMonthValue(params.month)) state.reportMonth = params.month;
+      state.reportTab = ["categories", "subcategories", "cashflow", "accounts", "tags", "statement", "unclassified"].includes(params.tab)
+        ? params.tab
+        : "statement";
+      state.reportFocus = null;
+      showModule("reports");
+      return;
+    }
+    if (action?.route === "loans") {
+      showModule("loans");
+      if (params.action === "close_revolving" && params.revolving_loan_id) {
+        await loansView.openRevolvingLoanClosure(Number(params.revolving_loan_id));
+        return;
+      }
+      if (params.revolving_loan_id) {
+        await loansView.openPriceConversionDraft(Number(params.revolving_loan_id));
+      }
+      return;
+    }
+    if (action?.route === "user") {
+      showModule("user");
+      await userAdminViewController.loadPreferences({ force: true });
+      userAdminViewController.switchUserTab(params.tab === "backup" ? "backup" : "geral");
+      if (params.section === "email-recovery") {
+        requestAnimationFrame(() => document.getElementById("emailConfigForm")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      }
       return;
     }
     if (action?.route === "cards") {
@@ -916,9 +1060,26 @@ const cockpitView = registerCockpitView({
       return;
     }
     if (action?.route === "portfolio") {
+      const portfolioTab = ["position", "analysis", "goals", "events", "history"].includes(params.tab)
+        ? params.tab
+        : "position";
+      state.portfolioTab = portfolioTab;
       showModule("portfolio");
+      portfolioView.showPortfolioTab(portfolioTab);
     }
   },
+});
+
+const cardTransactionFormDrawerController = createDrawerController({
+  drawer: cardTransactionFormDrawer,
+  closeButton: closeCardTransactionFormButton,
+  overlay: cardTransactionFormDrawerOverlay,
+});
+
+const transactionFormDrawerController = createDrawerController({
+  drawer: transactionFormDrawer,
+  closeButton: closeTransactionFormButton,
+  overlay: transactionFormDrawerOverlay,
 });
 
 const accountsView = registerAccountsView({
@@ -961,6 +1122,10 @@ const cardsView = registerCardsView({
     archivedCreditCardList,
     cancelCreditCardEditButton,
     cardInvoiceCard,
+    cardInvoiceDestinationLogo,
+    cardInvoiceDestinationNetwork,
+    cardInvoiceDestinationName,
+    cardInvoiceDestinationMeta,
     cardInvoiceMonthLabel,
     previousCardInvoiceButton,
     todayCardInvoiceButton,
@@ -980,8 +1145,15 @@ const cardsView = registerCardsView({
     cardInvoiceSearch,
     cardInvoiceStatusFilterButtons,
     cardTransactionForm,
+    cardTransactionFormDrawerController,
+    openCardTransactionFormButton,
     cardTransactionFormTitle,
     cardTransactionType,
+    cardTransactionCard,
+    cardTransactionDestinationLogo,
+    cardTransactionDestinationNetwork,
+    cardTransactionDestinationName,
+    cardTransactionDestinationMeta,
     cardTransactionCategory,
     cardTransactionSubcategory,
     cardClassificationSuggestion,
@@ -1037,8 +1209,18 @@ const transactionsView = registerTransactionsView({
   state,
   elements: {
     transactionForm,
+    transactionFormDrawerController,
+    openTransactionFormButton,
     transactionFormTitle,
+    transactionFormAccount,
+    transactionDestinationLogo,
+    transactionDestinationName,
+    transactionDestinationMeta,
+    transactionContextDestinationLogo,
+    transactionContextDestinationName,
+    transactionContextDestinationMeta,
     transactionMessage,
+    transactionListMessage,
     transactionList,
     transactionTagOptions,
     transactionType,
@@ -1053,6 +1235,7 @@ const transactionsView = registerTransactionsView({
     investmentOperationFields,
     investmentAmount,
     investmentAmountRow,
+    investmentGrossReference,
     investmentFundFields,
     fetchInvestmentFundQuoteButton,
     investmentFundQuoteHint,
@@ -1068,6 +1251,9 @@ const transactionsView = registerTransactionsView({
     investmentFixedIncomePreview,
     transactionCategory,
     transactionCategoryRow,
+    transactionLoan: document.querySelector("#transactionLoan"),
+    transactionRevolvingLoan: document.querySelector("#transactionRevolvingLoan"),
+    loanPaymentRow: document.querySelector("#loanPaymentRow"),
     transactionSubcategory,
     transactionClassificationSuggestion,
     seriesKind,
@@ -1155,7 +1341,10 @@ const simulationsView = registerSimulationsView({
     simulationEmptyState,
     simulationResultsContent,
     resetSimulationButton,
+    simulationModeTabs: document.querySelectorAll("[data-simulation-mode-tab]"),
+    simulationModePanels: document.querySelectorAll("[data-simulation-mode-panel]"),
   },
+  loadLoanStudies: () => loansView.loadLoanStudies().catch((error) => { document.querySelector("#loanStudyResult").textContent = error.message; }),
   formatMoney,
   setFormBusy,
 });
@@ -1192,21 +1381,14 @@ const portfolioView = registerPortfolioView({
     portfolioResultSummary,
     portfolioReturnSummary,
     portfolioDayResultSummary,
-    portfolioReturnChartBtn,
-    portfolioReturnDrawer,
-    portfolioReturnDrawerOverlay,
-    portfolioReturnDrawerCloseBtn,
-    portfolioReturnDrawerTitle,
     portfolioGroupDrawer,
     portfolioGroupDrawerOverlay,
     portfolioGroupDrawerCloseBtn,
     portfolioGroupDrawerTitle,
     portfolioGroupDrawerList,
-    portfolioReturnChart,
-    portfolioReturnXLabels,
-    portfolioReturnYAxis,
-    portfolioReturnLegend,
-    portfolioReturnNotice,
+    portfolioEvolutionChart,
+    portfolioEvolutionLegend,
+    portfolioEvolutionStatus,
     portfolioPositionCount,
     portfolioMessage,
     portfolioTypeList,
@@ -1250,6 +1432,25 @@ const portfolioView = registerPortfolioView({
 });
 
 navButtons.forEach((button) => button.addEventListener("click", () => showModule(button.dataset.view)));
+const loansView = registerLoansView({
+  api,
+  fetchAllListed,
+  escapeHtml,
+  elements: {
+    loanForm: document.querySelector("#loanForm"), loanMessage: document.querySelector("#loanMessage"),
+    loanFormPanel: document.querySelector("#loanFormPanel"), newLoanButton: document.querySelector("#newLoanButton"),
+    loanList: document.querySelector("#loanList"), simulationForm: document.querySelector("#loanSimulationForm"),
+    loanHistoryList: document.querySelector("#loanHistoryList"), revolvingLoanHistoryList: document.querySelector("#revolvingLoanHistoryList"),
+    simulationTarget: document.querySelector("#loanSimulationTarget"), studyResult: document.querySelector("#loanStudyResult"),
+    strategyForm: document.querySelector("#loanStrategyForm"), strategyCurrency: document.querySelector("#loanStrategyCurrency"),
+    loanCurrencyTotals: document.querySelector("#loanCurrencyTotals"),
+    revolvingLoanForm: document.querySelector("#revolvingLoanForm"), revolvingLoanFormPanel: document.querySelector("#revolvingLoanFormPanel"),
+    newRevolvingLoanButton: document.querySelector("#newRevolvingLoanButton"), cancelRevolvingLoanForm: document.querySelector("#cancelRevolvingLoanForm"),
+    revolvingLoanList: document.querySelector("#revolvingLoanList"), revolvingLoanMessage: document.querySelector("#revolvingLoanMessage"),
+    loanFormTitle: document.querySelector("#loanFormTitle"), cancelLoanEdit: document.querySelector("#cancelLoanEdit"),
+    decisionModal,
+  },
+});
 document.querySelectorAll(".nav-group-toggle").forEach((toggle) => {
   toggle.addEventListener("click", () => {
     const group = toggle.closest(".nav-group");
@@ -1269,6 +1470,14 @@ contextualHelpButton?.addEventListener("click", () => {
   if (!topicId) {
     return;
   }
+  showModule("instructions");
+  instructionsView.openTopic(topicId);
+});
+document.addEventListener("click", (event) => {
+  const helpButton = event.target.closest("[data-open-instructions-topic]");
+  if (!helpButton) return;
+  const topicId = helpButton.dataset.openInstructionsTopic;
+  if (!topicId) return;
   showModule("instructions");
   instructionsView.openTopic(topicId);
 });
@@ -1344,9 +1553,16 @@ const userAdminViewController = registerUserAdminView({
     aiConfigTimeout,
     aiConfigTemperature,
     aiConfigMaxTokens,
+    aiLocalModelStatus,
+    aiLocalModel,
+    aiLocalModelDownload,
+    aiLocalModelRefresh,
+    aiLocalModelClear,
+    aiLocalModelHelp,
     consultorConfigForm,
     consultorEnabled,
     consultorInvestorProfile,
+    consultorExecutionPriority,
     consultorConfigMessage,
     consultorProfileForm,
     consultorProfileAge,
@@ -1432,14 +1648,14 @@ async function loadAppInfo() {
   try {
     state.appInfo = await api("/api/app-info");
   } catch (error) {
-    state.appInfo = { version: "2.0.2" };
+    state.appInfo = { version: "2.1.1" };
   }
   renderAppInfo();
 }
 
 function renderAppInfo() {
   if (aboutAppVersion) {
-    aboutAppVersion.textContent = state.appInfo?.version || "2.0.2";
+    aboutAppVersion.textContent = state.appInfo?.version || "2.1.1";
   }
 }
 
@@ -1449,7 +1665,9 @@ async function loadLatestVersion() {
   } catch (error) {
     state.latestVersion = null;
   }
-  renderCockpit();
+  if (state.user && !dashboardView.hidden) {
+    renderCockpit();
+  }
 }
 
 function resetSessionState() {
@@ -1532,6 +1750,9 @@ function showModule(view) {
   if (previousView && previousView !== view) {
     viewScrollPositions.set(previousView, window.scrollY);
   }
+  if (previousView === "user" && view !== "user") {
+    userAdminViewController.stopLocalModelStatusPolling();
+  }
   state.view = view;
   const updateVisibleModule = () => {
     for (const [name, element] of Object.entries(moduleViews)) {
@@ -1580,9 +1801,11 @@ function showModule(view) {
   }
   if (view === "limits") {
     limitsView.renderLimits();
+    limitsView.loadGoalDataIfNeeded().catch((error) => setMessage(goalMessage, error.message, "error"));
   }
   if (view === "simulations") {
     simulationsView.loadSimulationFormData().catch((error) => setMessage(simulationMessage, error.message, "error"));
+    simulationsView.refreshActiveStudyData()?.catch((error) => { document.querySelector("#loanStudyResult").textContent = error.message; });
   }
   if (view === "reports") {
     reportsView.renderReports();
@@ -1590,6 +1813,7 @@ function showModule(view) {
   if (view === "portfolio") {
     portfolioView.onEnter().catch((error) => setMessage(portfolioMessage, error.message, "error"));
   }
+  if (view === "loans") loansView.loadLoans().catch((error) => { document.querySelector("#loanMessage").textContent = error.message; });
   if (view === "creditCards") {
     renderCreditCards();
     if (!state.cardDataLoaded) {
@@ -1613,7 +1837,7 @@ function showModule(view) {
     emailForm.elements.email.value = state.user.email;
     userAdminViewController.syncThemePreference();
     userAdminViewController.syncDensityPreference();
-    userAdminViewController.loadPreferences();
+    userAdminViewController.loadPreferences({ force: true });
   }
 }
 
@@ -1634,9 +1858,16 @@ function shouldAnimateModuleTransition(previousView, nextView) {
 }
 
 function initializeSidebar() {
-  const storedValue = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
-  const preferCollapsed = window.matchMedia("(max-width: 860px)").matches;
-  setSidebarCollapsed(storedValue === null ? preferCollapsed : storedValue === "1", false);
+  const compactDesktopQuery = window.matchMedia("(max-width: 1180px)");
+  const applyViewportSidebarMode = (matches) => {
+    const preferredCollapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+    setSidebarCollapsed(matches || preferredCollapsed, false);
+  };
+
+  applyViewportSidebarMode(compactDesktopQuery.matches);
+  compactDesktopQuery.addEventListener("change", (event) => {
+    applyViewportSidebarMode(event.matches);
+  });
 }
 
 function initializeNavGroups() {
@@ -1756,6 +1987,10 @@ function renderManagementViews() {
 }
 
 function renderCockpit() {
+  // spec: seguranca/seguranca-autenticacao v1.9 — critério 21
+  if (!state.user) {
+    return;
+  }
   cockpitView.renderCockpit();
 }
 

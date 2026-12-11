@@ -1,0 +1,41 @@
+title: "[Ideia] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Descreva a ideia pelo benefício para quem usa o aplicativo. Prefira títulos específicos, como “Limite mensal para mais de uma categoria” ou “Exportar relatório de gastos por período”.
+  - type: input
+    id: title_summary
+    attributes:
+      label: Resuma a ideia
+      description: Complete a frase “Seria útil poder...”
+      placeholder: Seria útil poder...
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema a ideia resolve?
+      description: Explique a situação atual e quem se beneficiaria.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Como você imagina a solução?
+      description: Inclua exemplos de fluxo, dados ou telas se ajudarem a explicar.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área relacionada
+      options:
+        - Contas e lançamentos
+        - Cartões e faturas
+        - Investimentos
+        - Orçamento e limites
+        - Saúde Financeira
+        - Importação e relatórios
+        - Privacidade e segurança
+        - Outra área
+    validations:
+      required: true

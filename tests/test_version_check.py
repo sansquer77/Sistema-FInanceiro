@@ -81,7 +81,7 @@ class LatestVersionInfoTest(unittest.TestCase):
         self.assertEqual(info["current_version"], "1.2.0")
         self.assertIsNone(info["latest_version"])
         self.assertFalse(info["update_available"])
-        self.assertEqual(info["download_url"], "https://github.com/sansquer77/Sistema-FInanceiro/releases")
+        self.assertEqual(info["download_url"], "https://github.com/sansquer77/Sistema-Financeiro/releases")
 
     @mock.patch("financeiro.version_check._fetch_latest_release")
     def test_uses_cache_within_ttl(self, mock_fetch) -> None:

@@ -63,21 +63,11 @@ export function registerPortfolioView({
     portfolioResultSummary,
     portfolioReturnSummary,
     portfolioDayResultSummary,
-    portfolioReturnChartBtn,
-    portfolioReturnDrawer,
-    portfolioReturnDrawerOverlay,
-    portfolioReturnDrawerCloseBtn,
-    portfolioReturnDrawerTitle,
     portfolioGroupDrawer,
     portfolioGroupDrawerOverlay,
     portfolioGroupDrawerCloseBtn,
     portfolioGroupDrawerTitle,
     portfolioGroupDrawerList,
-    portfolioReturnChart,
-    portfolioReturnXLabels,
-    portfolioReturnYAxis,
-    portfolioReturnLegend,
-    portfolioReturnNotice,
     portfolioPositionCount,
     portfolioMessage,
     portfolioTypeList,
@@ -118,11 +108,8 @@ export function registerPortfolioView({
     escapeHtml,
     formatDate,
   });
-  // O drawer precisa ser filho direto do body para não herdar o contexto de
-  // empilhamento criado pelos painéis sticky do Portfólio.
-  if (portfolioReturnDrawer && portfolioReturnDrawer.parentElement !== document.body) {
-    document.body.append(portfolioReturnDrawer);
-  }
+  // O drawer de composição precisa ser filho direto do body para não herdar o
+  // contexto de empilhamento criado pelos painéis sticky do Portfólio.
   if (portfolioGroupDrawer && portfolioGroupDrawer.parentElement !== document.body) {
     document.body.append(portfolioGroupDrawer);
   }
@@ -198,9 +185,6 @@ export function registerPortfolioView({
   portfolioGoalsForm.addEventListener("submit", savePortfolioGoals);
   portfolioGoalsFields.addEventListener("input", updatePortfolioGoalsTotal);
   portfolioPositions.addEventListener("click", handlePortfolioPositionsClick);
-  portfolioReturnChartBtn?.addEventListener("click", portfolioChart.openReturns);
-  portfolioReturnDrawerOverlay?.addEventListener("click", portfolioChart.closeReturns);
-  portfolioReturnDrawerCloseBtn?.addEventListener("click", portfolioChart.closeReturns);
   portfolioGroupDrawerOverlay?.addEventListener("click", closePortfolioGroupDrawer);
   portfolioGroupDrawerCloseBtn?.addEventListener("click", closePortfolioGroupDrawer);
 
@@ -277,7 +261,7 @@ export function registerPortfolioView({
   function onLeave() {
     destroyVirtualLists(portfolioPositions);
     portfolioPreview.clear();
-    portfolioChart.closeReturns();
+    portfolioChart.clearEvolution();
     closePortfolioGroupDrawer();
     portfolioEventsView.clearPresentation();
     clearPortfolioPresentation(portfolioTypeList, portfolioIndexerList, portfolioCurrencyList,
@@ -655,6 +639,7 @@ export function registerPortfolioView({
   function renderPortfolio() {
     const portfolio = state.portfolio;
     if (portfolio && !hasPortfolioPresentation(portfolio)) {
+      portfolioChart.clearEvolution();
       destroyVirtualLists(portfolioPositions);
       clearPortfolioPresentation(portfolioTypeList, portfolioIndexerList, portfolioCurrencyList,
         portfolioAccountList, portfolioPositions, portfolioHistory);
@@ -663,6 +648,7 @@ export function registerPortfolioView({
     }
     portfolioGroupFilter.value = state.portfolioGroup;
     if (!portfolio) {
+      portfolioChart.clearEvolution();
       destroyVirtualLists(portfolioPositions);
       portfolioCostSummary.textContent = formatMoney(0, "BRL");
       portfolioCurrentSummary.textContent = formatMoney(0, "BRL");
@@ -690,9 +676,10 @@ export function registerPortfolioView({
     portfolioReturnSummary.innerHTML = portfolioSummaryMetric(currencyRows, (row) => formatPortfolioPercent(row.result_percent), true, (row) => Number(row.result_brl));
     portfolioDayResultSummary.innerHTML = portfolioSummaryMetric(currencyRows, (row) => `${formatMoney(row.day_result_brl, row.currency)} · ${formatPortfolioPercent(row.day_result_percent)}`, true, (row) => Number(row.day_result_brl));
     portfolioPositionCount.textContent = String(summary.position_count || 0);
-    if (portfolioReturnChartBtn) {
-      const hasPositions = (summary.position_count || 0) > 0;
-      portfolioReturnChartBtn.hidden = !hasPositions;
+    if ((summary.position_count || 0) > 0) {
+      portfolioChart.loadEvolution();
+    } else {
+      portfolioChart.clearEvolution();
     }
   }
   function renderActivePortfolioTab() {
@@ -1120,7 +1107,12 @@ export function registerPortfolioView({
       return;
     }
     const redemptionTable = redemptions.length ? `
-      <h3>Resgates realizados</h3>
+      <section class="portfolio-history-section">
+        <div class="portfolio-history-section-heading">
+          <span class="eyebrow">Movimentos realizados</span>
+          <h3>Resgates realizados</h3>
+          <p class="muted-copy">Valores reconhecidos, custo FIFO consumido e posição remanescente.</p>
+        </div>
       <div class="report-table-wrap">
         <table class="report-table portfolio-table portfolio-redemption-history-table">
           <thead>
@@ -1132,9 +1124,15 @@ export function registerPortfolioView({
           <tbody>${redemptions.map(portfolioRedemptionHistoryRow).join("")}</tbody>
         </table>
       </div>
+      </section>
     ` : "";
     const closedTable = history.length ? `
-      <h3>Posições encerradas</h3>
+      <section class="portfolio-history-section">
+        <div class="portfolio-history-section-heading">
+          <span class="eyebrow">Ciclo concluído</span>
+          <h3>Posições encerradas</h3>
+          <p class="muted-copy">Ativos retirados da carteira, com custo e valor final preservados.</p>
+        </div>
       <div class="report-table-wrap">
         <table class="report-table portfolio-table portfolio-history-table">
           <thead>
@@ -1153,6 +1151,7 @@ export function registerPortfolioView({
           </tbody>
         </table>
       </div>
+      </section>
     ` : "";
     portfolioHistory.innerHTML = `${redemptionTable}${closedTable}`;
   }
@@ -1302,7 +1301,9 @@ export function registerPortfolioView({
 
   function aggregatePortfolioPositions(positions, groupKey) {
     const indices = positions.map((position) => state.portfolio.positions.indexOf(position));
-    return state.portfolio.presentation.asset_groups[JSON.stringify(indices)];
+    const aggregate = state.portfolio.presentation.asset_groups[JSON.stringify(indices)];
+    if (aggregate) aggregate.goal_linked = positions.some((position) => position.goal_linked);
+    return aggregate;
   }
 
   function portfolioPositionRow(position, options = {}) {
@@ -1331,6 +1332,7 @@ export function registerPortfolioView({
       !options.parent && !options.child && position.asset_name && position.asset_name !== identifier ? position.asset_name : "",
       position.cnpj ? `CNPJ ${position.cnpj}` : "",
       position.emergency_reserve_eligible ? "Reserva de emergência" : "",
+      position.goal_linked ? "Vinculado a objetivo" : "",
       portfolioFixedIncomeDetail(position),
       position.fixed_income_maturity_date ? `Venc. ${formatDate(position.fixed_income_maturity_date)}` : "",
     ].filter(Boolean).join(" · ");
@@ -1366,7 +1368,7 @@ export function registerPortfolioView({
           <div class="portfolio-asset-name">${toggle}<strong>${escapeHtml(rowLabel)}</strong>${maturityDetail}</div>
           <span class="portfolio-detail" title="${escapeHtml(assetDetail || "Sem detalhe adicional")}">${escapeHtml(assetDetail || "Sem detalhe adicional")}</span>
         </td>
-        <td><span class="portfolio-primary">${escapeHtml(position.asset_type_label)}${position.emergency_reserve_eligible ? portfolioEmergencyShieldIcon() : ""}</span><span>${escapeHtml(position.market_label || "Brasil")}</span></td>
+        <td><span class="portfolio-primary">${escapeHtml(position.asset_type_label)}${position.emergency_reserve_eligible ? portfolioEmergencyShieldIcon() : ""}${position.goal_linked ? portfolioGoalFlagIcon() : ""}</span><span>${escapeHtml(position.market_label || "Brasil")}</span></td>
         <td><span class="portfolio-primary">${escapeHtml(position.account_name)}</span><span>${escapeHtml(position.currency)}</span></td>
         <td class="money-cell">${portfolioGrouping.formatQuantity(position.quantity, position.asset_type)}</td>
         <td class="money-cell">${formatMoney(position.average_price, position.currency)}</td>
@@ -1401,6 +1403,11 @@ export function registerPortfolioView({
   // spec: investimentos-portfolio v2.64 — criterio 47
   function portfolioEmergencyShieldIcon() {
     return '<svg class="portfolio-emergency-shield" viewBox="0 0 24 24" width="12" height="12" role="img" aria-label="Reserva de emergência" title="Reserva de emergência" fill="currentColor"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>';
+  }
+
+  // spec: objetivos-financeiros v0.24 — critérios 36 e 58
+  function portfolioGoalFlagIcon() {
+    return '<svg class="portfolio-goal-flag" viewBox="0 0 24 24" width="12" height="12" role="img" aria-label="Vinculado a objetivo" title="Vinculado a objetivo" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg>';
   }
 
   function portfolioSecondaryMoney(primaryValue, secondaryValue, currency) {
@@ -1674,6 +1681,7 @@ export function registerPortfolioView({
     onEnter,
     onLeave,
     loadPortfolio,
+    showPortfolioTab,
     markPortfolioDirty,
     showPortfolioAssetForm,
     resetPortfolioAssetForm,

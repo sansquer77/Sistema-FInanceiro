@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 4.8
-atualizado: 2026-09-11
+versao: 4.70
+atualizado: 2026-12-10
 relacionados:
   - "[[requisitos]]"
   - "[[sdd]]"
@@ -19,7 +19,10 @@ tags: [arquitetura, meta]
 # Arquitetura
 
 > [!info] Status
-> **implementado** · versão: `4.8` · área: `meta` · atualizado em 2026-09-11 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/backup-restauracao]], [[adr/0018-backup-completo-criptografado]]
+> **implementado** · versão: `4.70` · área: `meta` · atualizado em 2026-12-10 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
+
+- `4.70` — 2026-12-10 — Hosts e origens não locais deixam de ter defaults específicos da instalação; launchers LAN devem fornecer a URL e as allowlists em tempo de execução, com detecção dinâmica no Windows.
+- `4.69` — 2026-12-03 — A Reserva de Emergência propaga a marcação pela identidade lógica do investimento e agrega aportes de Renda Fixa com vencimentos iguais ou diferentes, mantendo a exclusividade com Objetivos.
 
 ## Visão geral
 
@@ -36,11 +39,11 @@ secure/             Chave mestra local de segredos criptografados (não versiona
 docs/               Requisitos, arquitetura, specs e referências
 ```
 
-O servidor HTTP revalida arquivos estáticos com `ETag` e `Last-Modified`; arquivos não versionados usam `Cache-Control: no-cache` para permitir `304 Not Modified` sem cache agressivo. Respostas JSON acima de 1 KB podem ser comprimidas com gzip quando o cliente envia `Accept-Encoding: gzip`.
+O servidor HTTP revalida arquivos estáticos com `ETag` e `Last-Modified`; arquivos não versionados usam `Cache-Control: no-cache` para permitir `304 Not Modified` sem cache agressivo. Respostas JSON da API usam `Cache-Control: no-store` e `Pragma: no-cache`; acima de 1 KB podem ser comprimidas com gzip quando o cliente envia `Accept-Encoding: gzip`.
 
 As fronteiras de responsabilidade e os sinais de alerta para crescimento de módulos estão consolidados em [[qualidade-codigo]]. Além da revisão manual, `tests/test_code_quality.py` aplica um gate automatizado aos limites e às fronteiras arquiteturais verificáveis.
 
-O fluxo do **Consultor** fica dividido entre **Usuário > Preferências** e **Cockpit > Consultor**. Em Preferências, o usuário configura a IA geral, ativa o Consultor, aceita o consentimento de acesso aos dados e pode preencher/remover o Perfil Complementar criptografado. No Cockpit, a aba Consultor exibe os indicadores de atrasos/vencimentos, a subaba **Análises** com catálogo fechado de 9 análises em seletor (incluindo o card `evolucao_score_tempo` com seletor de 6/12 meses), botão único **Gerar** e a subaba **Histórico** com filtro textual. O módulo não possui prompt livre: cada execução envia apenas o contexto minimizado da análise escolhida e persiste somente respostas bem-sucedidas.
+O fluxo do **Consultor** fica dividido entre **Usuário > Preferências** e **Cockpit > Consultor**. Em Preferências, o usuário ativa o Consultor, escolhe a prioridade local/remota, seleciona o modelo WebLLM de um catálogo fechado persistido em `ai_execution_settings.local_model_id`, configura opcionalmente o provedor remoto, pode baixar/atualizar/remover o modelo selecionado e pode preencher/remover o Perfil Complementar criptografado. No Cockpit, a aba Consultor exibe os indicadores de atrasos/vencimentos, a subaba **Análises** com catálogo fechado de 9 análises em seletor (incluindo o card `evolucao_score_tempo` com seletor de 6/12 meses), botão único **Gerar** e a subaba **Histórico** com filtro textual. A prioridade padrão executa WebLLM no navegador e baixa o modelo uma vez; o fallback para provedor externo exige configuração e consentimento prévios. O cache do modelo pertence ao perfil e origem do navegador, separado por modelo, portanto não ocupa espaço no host que serve o app. O módulo não possui prompt livre: o backend monta apenas o contexto minimizado da análise escolhida, e recebe de volta a saída local para aplicar os mesmos guardrails e persistir somente respostas bem-sucedidas. Na `analise_carteira`, se a política central permitir uso remoto, o backend pode executar antes uma pesquisa web nativa do provedor remoto com tópico macroeconômico fixo e sem contexto do usuário; o resumo datado e as fontes entram no prompt da carteira antes da inferência local ou remota, e a interface exibe as fontes retornadas como links HTTPS. Provedores customizados/locais sem busca web compatível e falhas na pesquisa seguem sem enriquecimento, sem impedir a análise.
 
 ---
 
@@ -76,12 +79,13 @@ O fluxo do **Consultor** fica dividido entre **Usuário > Preferências** e **Co
 | `privacy-utils.js` | Persistência local e aplicação do modo de ocultação de valores. |
 | `instructions-content.js` | Conteúdo estático, offline e versionado da central de ajuda. Ver [[instrucoes-app]]. |
 | `app-state.js` | Fábrica do estado inicial e reset puro dos dados de sessão, sem singleton, DOM ou API. |
+| `loans-view.js` | Cadastro recolhido sob demanda, acompanhamento de pagamentos e barra compacta de quitação; estudos no Efeito Borboleta; sem regra financeira no navegador. Ver [[specs/emprestimos-quitacao]]. |
 | `app-data-loader.js` | Coordenação dos carregamentos compartilhados por dependências explícitas e acesso tardio às views; o boot e o Cockpit mantêm somente recortes mensais, sem históricos integrais ou pagamentos globais. |
 | `bank-logos.js` | Catálogo e resolvedor compartilhado de logos de instituições e bandeiras, com normalização, aliases e fallback visual. Ver [[specs/bank-logos]]. |
 
 Os assets normalizados do catálogo ficam em `web/assets/banks/` e `web/assets/bandeiras/`, com nomes ASCII minúsculos. Contas e Cartões reutilizam o mesmo resolvedor; Cartões também exibem a bandeira quando catalogada.
 
-**Fundação da v2 em implementação:** os gráficos existentes já usam ApexCharts 4.7.0 vendorizado por meio de `chart-adapter.js`; máscaras monetárias usam IMask 7.6.1 vendorizado por meio de `input-mask.js`; a Command Palette nativa (`command-palette.js`) oferece experiência equivalente ao padrão cmdk sem React. [[specs/frontend-fundacao-v2]] mantém planejada a integração de Faturas/Histórico de Operações ao virtualizador compartilhado de listas de altura fixa. O frontend continua sem framework, bundler ou download de CDN. Ver [[adr/0013-dependencias-frontend-v2]].
+**Fundação v2 implementada, com adoção progressiva do virtualizador:** os gráficos existentes usam ApexCharts 4.7.0 vendorizado por meio de `chart-adapter.js`; máscaras monetárias usam IMask 7.6.1 vendorizado por meio de `input-mask.js`; e a Command Palette nativa (`command-palette.js`) oferece experiência equivalente ao padrão cmdk sem React. [[specs/frontend-fundacao-v2]] acompanha a integração ainda planejada de Faturas e Histórico de Operações ao virtualizador compartilhado de listas de altura fixa. O frontend continua sem framework, bundler ou download de CDN. Ver [[adr/0013-dependencias-frontend-v2]].
 
 **Views funcionais já extraídas:**
 
@@ -90,7 +94,7 @@ Os assets normalizados do catálogo ficam em `web/assets/banks/` e `web/assets/b
 | `auth-view.js` | Login, cadastro, logout e recuperação de senha. |
 | `user-admin-view.js` | Preferências de usuário, tema, SMTP, IA, Mais Retorno, ativação/perfil do Consultor, limpeza e exclusão. |
 | `classifications-view.js` | Categorias, subcategorias e tags. |
-| `limits-view.js` | Limites de gastos e índice de consumo. |
+| `limits-view.js` | Limites de gastos; mês inicial de vigência editável e atualização recorrente sem apagar o histórico; aba Objetivos com Reserva de Emergência, atualização manual, cobertura e comparação ApexCharts com linha do valor planejado e cenários conservador/com rendimento usando os mesmos aportes. |
 | `reports-view.js` | Fachada compatível e coordenação de Relatórios: compõe subviews uma vez, delega demonstrativo/evolução e monta rankings extensos diretamente pela janela virtual, com detalhe sob demanda. |
 | `report-statement.js` | Controles, consulta assíncrona, estados e apresentação imprimível do demonstrativo; consome agregações Python sem regra financeira local. |
 | `report-evolution.js` | Drawer, consulta, formatação e ciclo de vida do ApexCharts da evolução; descarta respostas obsoletas, destrói instância ao fechar e não calcula SMA/fallback. |
@@ -100,18 +104,19 @@ Os assets normalizados do catálogo ficam em `web/assets/banks/` e `web/assets/b
 | `trends-view.js` | Aba **Tendências** do Cockpit: gráfico mês a mês, Budget x Realizado e achados local. |
 | `consultor-view.js` | Aba **Consultor** do Cockpit: seletor fechado de análises, execução sob demanda, período condicional para ralos, histórico, vencimentos e atrasos, com renderização de tabelas markdown nas respostas. |
 | `accounts-view.js` | Contas: cadastro, edição, arquivamento, restauração. |
-| `cards-view.js` | Cartões: cadastro, faturas, pagamento, conciliação. |
+| `cards-view.js` | Cartões: cadastro, faturas, pagamento, conciliação e identificação visual do cartão no formulário de lançamento. |
 | `portfolio-view.js` | Ativos: posições, histórico, resgate e encerramento; libera gráficos, overlays e DOM dinâmico ao sair, reutiliza fábricas de linha agrupadas e formata somente a janela virtual visível. |
 | `portfolio-lifecycle.js` | Política de reaproveitamento do snapshot e limpeza seletiva do DOM dinâmico do Portfólio. |
-| `transactions-view.js` | Lançamentos: formulário, recorrência, parcelas, câmbio. |
+| `transactions-view.js` | Lançamentos: formulário, recorrência, parcelas, câmbio e identificação visual/sincronizada da conta no destino do lançamento. |
 | `transaction-balance-chart.js` | Renderização ApexCharts da evolução mensal de saldos do Extrato. |
 | `transaction-list.js` | Coordenação de busca, filtros e renderização da lista mensal. |
 | `transaction-form.js` | Comportamento base do formulário e prévia cambial fornecida pelo backend. |
 | `transaction-investment-form.js` | Campos, estado condicional e assistência próprios dos aportes. |
 | `classification-suggestion.js` | Sugestão local compartilhada pelos formulários de Contas e Cartões. |
 | `operation-history-view.js` | Histórico de Operações: filtros, busca, agrupamentos e paginação. |
-| `simulations-view.js` | Efeito Borboleta: formulário e renderização das projeções calculadas pelo backend. |
+| `simulations-view.js` | Efeito Borboleta: abas Receitas/Despesas e Empréstimos; formulários e renderização dos estudos calculados pelo backend. |
 | `load-policy.js` | Política compartilhada de cache curto, invalidação, chave contextual e deduplicação de requisições em andamento. |
+| `webllm-client.js` / `webllm-worker.js` | Cliente e worker WebLLM: verificam, preparam e removem o cache do modelo do perfil do navegador, e executam inferência local sem transferir pesos ao servidor. |
 | `transaction-slice-loader.js` | Coordena lançamentos/projeção por conta+mês com até quatro snapshots recentes e requisições independentes por chave; revisão invalida respostas anteriores a mutações/logout. |
 | `transaction-reconciliation.js` | Aplica a resposta confirmada à lista imediatamente, protege clique duplicado e recarrega saldos sem aguardar Cockpit ou histórico global. |
 | `transaction-refresh.js` | Confirmação imediata de salvar/excluir, recarga prioritária da fatia e atualização auxiliar de contas/histórico protegida por revisão e sessão. Cockpit é invalidado para a próxima entrada. |
@@ -144,7 +149,7 @@ Responsabilidades:
 | `AI_ALLOWED_LOCAL_HOSTS` | CSV opcional de hostnames locais permitidos além da validação de IP (exige `AI_ALLOW_PRIVATE_ENDPOINTS=true`). |
 | `AI_ALLOWED_LOCAL_ENDPOINTS` | CSV opcional de endpoints locais no formato `host:port` ou `ip:port` (exige `AI_ALLOW_PRIVATE_ENDPOINTS=true`). Preferencialmente com porta, para não abrir toda a rede local. |
 
-O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pacotes usa `APP_HOST=0.0.0.0`, detecta o IP local e preenche `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`; esse modo é adequado apenas para redes confiáveis. Quando essa exposição usa HTTP, a inicialização emite um alerta não bloqueante. Acesso remoto deve ficar atrás de reverse-proxy com HTTPS.
+O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. Hosts e origens não locais não possuem defaults específicos de uma instalação: devem ser fornecidos pelo operador em `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS`. O modo rede/LAN dos pacotes usa `APP_HOST=0.0.0.0`, detecta o IP local e preenche essas variáveis em tempo de execução; esse modo é adequado apenas para redes confiáveis. Quando essa exposição usa HTTP, a inicialização emite um alerta não bloqueante. Acesso remoto deve ficar atrás de reverse-proxy com HTTPS.
 
 #### Rotas — Autenticação e Perfil
 
@@ -186,7 +191,7 @@ O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pa
 | `DELETE` | `/api/transactions/{id}` |
 | `PUT` | `/api/transactions/{id}/reconciliation` |
 | `GET` | `/api/exchange-rate?currency={origem}&target_currency={destino}&date={data}&amount={valor}&transfer_rate={cotacao_opcional}` |
-| `GET` | `/api/classification-suggestion?description={texto}&group_type={grupo}` |
+| `GET` | `/api/classification-suggestion?description={texto}&group_type={grupo}&source={origem}&source_id={id}` |
 
 #### Rotas — Cartões de Crédito → [[cartoes]]
 
@@ -229,6 +234,48 @@ O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pa
 | `DELETE` | `/api/spending-limits/{id}` |
 
 `GET /api/spending-limits?month=AAAA-MM` inclui o consumo da competência agregado por categoria/subcategoria no SQLite, sem depender das listas detalhadas do frontend.
+
+#### Rotas — Objetivos Financeiros → [[specs/objetivos-financeiros]]
+
+| Método | Rota |
+|---|---|
+| `GET/POST` | `/api/financial-goals` |
+| `PUT/DELETE` | `/api/financial-goals/{id}` |
+| `GET/POST` | `/api/financial-goals/{id}/movements` |
+| `POST` | `/api/financial-goals/{id}/reset-annual-provision` | Zera o saldo manual com histórico preservado, avança o ciclo e remove vínculos de investimentos sem saldo. |
+| `GET/POST` | `/api/financial-goals/{id}/funding-sources` |
+| `DELETE` | `/api/financial-goals/{id}/funding-sources/{link_id}` |
+| `GET` | `/api/financial-goals/emergency-reserve` |
+| `GET` | `/api/financial-goals/overview` | Fornece objetivos e Reserva de Emergência sobre um snapshot compartilhado do Portfólio. |
+| `GET` | `/api/financial-goals/funding-options` | Lista investimentos consolidados disponíveis para vínculo, um item por ativo, montados em `financial_goals.py`. |
+
+### Empréstimos e quitação
+
+| Método | Rota | Responsabilidade |
+|---|---|---|
+| `GET/POST` | `/api/loans` | Listar e cadastrar empréstimos manuais. |
+| `GET` | `/api/loans?include_archived=true` | Incluir contratos arquivados na leitura do histórico; a consulta padrão permanece limitada aos não arquivados. |
+| `PUT/DELETE` | `/api/loans/{id}` | Atualizar ou excluir definitivamente o contrato, validando senha e preservando lançamentos da conta. |
+| `POST` | `/api/loans/{id}/archive` | Arquivar contrato e preservar seu histórico e vínculos. |
+| `POST` | `/api/loans/{id}/payments` | Rota compatível para associar lançamento de conta existente, sem duplicá-lo; o fluxo principal também aceita `loan_id` ao criar/editar uma despesa avulsa em Lançamentos. |
+| `POST` | `/api/loans/simulate` | Calcular estudo de quitação integral usando o principal estimado e comparação CDI pelo mesmo valor, ou projeção de amortização Price/SAC com comparação opcional; nenhum cenário é persistido. |
+| `POST` | `/api/loans/simulate-strategy` | Comparar avalanche/bola de neve dentro de uma moeda; planos indexados consultam fatores oficiais fora de transações SQLite e usam a taxa acumulada dos últimos doze meses publicados como premissa futura estimada. |
+| `GET/POST` | `/api/revolving-loans` | Consultar/cadastrar acompanhamento manual de cheque especial; cartões rotativos são criados pelo fluxo de pagamento parcial da fatura. |
+| `PUT` | `/api/revolving-loans/{id}` | Revisar saldo/data-base, taxa e capitalização, preservando histórico de condições. |
+| `POST` | `/api/revolving-loans/{id}/close` | Encerrar como quitação, troca ou arquivamento sem criar movimentos financeiros. |
+| `POST` | `/api/revolving-loans/simulate` | Simular pagamentos rotativos por data e comparar opcionalmente uma proposta Price, sem persistir o cenário. |
+
+O domínio fica em `loans.py`; `loans` guarda contratos e `loan_payment_links` referencia lançamentos da conta e indica se o pagamento já foi reconhecido. Lançamentos não conciliados permanecem pendentes sem reduzir o contrato; conciliá-los reconhece o pagamento uma única vez. Edição, reclassificação, desconciliação, estorno e exclusão invalidam o vínculo e marcam revisão manual. `cockpit_notifications.py` emite lembrete crítico no dia do vencimento, com navegação para Gestão → Empréstimos e Financiamentos.
+
+`GET /api/loans` também retorna, sem persistência adicional, principal e custo futuro estimados pelo cálculo Price ou SAC selecionado quando a taxa mensal está disponível; a interface os apresenta separados do compromisso nominal. `GET /api/loans?include_archived=true` alimenta a aba Histórico com contratos arquivados; contratos quitados são identificados pela ausência de parcelas restantes. O histórico preserva a exibição de pagamentos conciliados e pendentes, sem alterar lançamentos ou vínculos. Contratos arquivados com compromisso em aberto são explicitamente identificados como não quitados. Para contratos indexados, `loans.py` consulta via `portfolio.py` as observações oficiais dos últimos doze meses publicados para construir a taxa equivalente mensal dos períodos futuros, identificando-a como estimativa. Um pagamento conciliado posterior à data-base do principal marcado no contrato oculta o valor salvo como saldo atual e bloqueia novas projeções indexadas até revisão manual de principal e data-base com o demonstrativo do credor; nenhum schema ou lançamento é alterado por essa revisão.
+
+O endpoint de estudo individual aceita a comparação CDI. O domínio consulta a última taxa diária publicada da série CDI, anualiza pela convenção de 252 dias úteis e converte para taxa mensal equivalente constante até o prazo-base original. Exibe a data da observação e identifica a projeção como cenário hipotético, não previsão. Compara a economia nominal estimada de juros com o rendimento bruto acumulado dos mesmos aportes hipotéticos; impostos, IOF, tarifas e liquidez do produto não são modelados. Falha de consulta ao CDI não invalida o cálculo da quitação.
+
+O formulário do estudo individual primeiro separa **Quitar agora** de **Amortizar**. A primeira opção calcula o principal Price/SAC estimado ou usa o principal atualizado do contrato indexado, simula o custo financeiro futuro evitado (juros e correção quando aplicável) e investe hipoteticamente o mesmo valor a 100% CDI pelo prazo restante. A segunda revela os campos de pagamentos adicionais e mantém o comparativo CDI opcional.
+
+`revolving_loans.py` mantém saldos rotativos, histórico de premissas, cálculos e vínculos a pagamentos de conta já existentes. O schema `20010` adiciona `revolving_loans`, `revolving_loan_terms_history` e `revolving_loan_payment_links`. Pagamentos de conta só são reconhecidos após conciliação. O pagamento parcial em Cartões reutiliza o residual existente para iniciar/atualizar um único contrato por cartão. A via é de mão única: Empréstimos consulta e monitora; não cria, altera ou exclui lançamentos de conta/cartão. Os rotativos entram nas estratégias avalanche/bola de neve e têm estudo individual determinístico no Efeito Borboleta. A ação do alerta de troca prepara um rascunho Price editável com moeda e saldo estimado do rotativo; ao salvar, marca o lembrete como lido e remove a ação repetida. A validação completa da V1 segue pendente, conforme [[specs/emprestimos-quitacao]].
+
+As projeções são calculadas em centavos por `financial_goals.py`. O saldo reservado combina movimentações manuais e valores atuais em BRL dos ativos de investimento consolidados vinculados; o frontend recebe cenários já discriminados e limita-se a renderizar o gráfico ApexCharts. Movimentações de objetivo não alteram automaticamente contas ou investimentos.
 
 #### Rota — Busca Global → [[specs/frontend-modularizacao]]
 
@@ -279,9 +326,12 @@ O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pa
 | Método | Rota |
 |---|---|
 | `GET` | `/api/financial-health-trends?month=AAAA-MM` |
-| `GET` | `/api/ai-settings` |
+| `GET` | `/api/ai-settings[?provider=slug]` — retorna a configuração ativa ou o perfil salvo do provedor selecionado, sem segredo. |
 | `PUT` | `/api/ai-settings` |
+| `GET` | `/api/ai-execution-settings` |
+| `PUT` | `/api/ai-execution-settings` |
 | `POST` | `/api/financial-health-trends/ai-summary` |
+| `POST` | `/api/financial-health-trends/prepare-local-summary` |
 
 #### Rotas — Consultor → [[specs/consultor]]
 
@@ -293,6 +343,8 @@ O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pa
 | `POST` | `/api/consultor/perfil-complementar` |
 | `DELETE` | `/api/consultor/perfil-complementar` |
 | `POST` | `/api/consultor/analyze` |
+| `POST` | `/api/consultor/prepare-local` |
+| `POST` | `/api/consultor/complete-local` |
 | `GET` | `/api/consultor/history` |
 | `DELETE` | `/api/consultor/history` |
 
@@ -331,8 +383,8 @@ O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. O modo rede/LAN dos pa
 
 | Método | Rota |
 |---|---|
-| `POST` | `/api/import/legacy-transactions` |
-| `POST` | `/api/import/system-template` |
+| `POST` | `/api/import/legacy-transactions` — parsing e prévia (`preview=true`) de `.xls`, `.csv`, `.ofx` e `.qfx`; confirmação seletiva (`preview_rows`). A prévia inclui descrição original e editável e opções existentes de classificação para a revisão. |
+| `POST` | `/api/import/system-template` — parsing e prévia de modelo; confirmação seletiva, aprendizado por conta/cartão em linhas importadas ou duplicidades revalidadas e ignoradas, e opções existentes de classificação. |
 | `GET` | `/api/import/template` |
 
 ---
@@ -362,16 +414,19 @@ Utilitários puros compartilhados preservam as fronteiras funcionais: `money.py`
 | `credit_cards.py` | Cartões, faturas mensais, transações e pagamentos. Ver [[cartoes]]. |
 | `credit_card_invoice.py` | Consulta agregada e serialização do recorte de fatura/histórico visual limitado. Ver [[cartoes]]. |
 | `spending_limits.py` | Metas recorrentes e consumo mensal agregado por categoria/subcategoria, incluindo competência de faturas e exclusão do pagamento agregado. Ver [[limites-gastos]]. |
+| `financial_goals.py` | Objetivos, provisões, livro de movimentações manuais, projeções, cobertura, Reserva de Emergência e exclusividade de origens. Ver [[specs/objetivos-financeiros]]. |
+| `loans.py` | Contratos, vínculo de pagamentos existentes, alertas de revisão e simulações Price/SAC/avalanche/bola de neve. Ver [[specs/emprestimos-quitacao]]. |
+| `revolving_loans.py` | Acompanhamento de cheque especial e rotativo de cartão, capitalização de juros, histórico de saldo/condições e vínculos a pagamentos existentes conciliados. Ver [[specs/emprestimos-quitacao]]. |
 | `global_search.py` | Busca histórica autenticada e paginada em lançamentos de contas/cartões, isolada por usuário e executada sob demanda pela Command Palette. |
 | `http_routes.py` | Tabela declarativa e resolução de rotas, independente do transporte HTTP. Ver [[specs/desconcentracao-arquitetura-v2]]. |
 | `cockpit.py` | Agregações de domínio do resumo mensal do Cockpit com `SUM`, `COUNT` e `GROUP BY` no SQLite, fora do adaptador HTTP e sem materializar lançamentos detalhados. |
 | `cockpit_notifications.py` | Motor desacoplado de notificações financeiras: compila limites, saldo projetado, contas/faturas vencidas, maturidades e eventos semanais; cruza informativos com `notification_reads` sem depender do snapshot mensal ou de rede para maturidades. Ver [[specs/alertas-cockpit]]. |
-| `open_debts.py` | Leitura consistente e agregação de parcelas em aberto, por usuário e moeda, compartilhada entre `/api/cockpit` (`open_debts`) e Relatórios. Conciliação liquida parcela de conta; registro de pagamento encerra fatura. Inclui vencidas, sem reconstrução histórica, rede ou escrita. |
+| `open_debts.py` | Leitura consistente e agregação de parcelas em aberto, por usuário e moeda, compartilhada entre `/api/cockpit` (`open_debts`) e Relatórios. Conciliação liquida parcela de conta; registro de pagamento encerra fatura. Inclui vencidas e comparação de competência atual/anterior para o indicador do Cockpit, sem reconstrução histórica, rede ou escrita. |
 | `balance_projections.py` | Saldos conciliados/projetados e reservas de faturas; a projeção detalhada atende o Extrato, enquanto o Cockpit usa uma consolidação por moeda agregada diretamente no SQLite, sem materializar históricos. |
 | `portfolio.py` | API pública e composição do Portfólio; mantém CRUD, adaptação dos provedores e aplicação de cotações de mercado/fundos. Delega transporte/cache, valorização por data e série histórica. Resgates e encerramentos preparam posições fora da escrita e revalidam entradas locais na transação, sem recotação. Ver [[investimentos-portfolio]]. |
 | `portfolio_positions.py` | Identidade, auxiliares de lotes/FIFO e leituras locais compartilhadas: entradas da carteira e vencimentos abertos de renda fixa filtrados no SQLite; histórico de resgates por conexão recebida. Não contém CRUD completo nem consultas externas. |
 | `portfolio_quotes.py` | Transporte HTTPS/JSON com contexto TLS verificado compartilhado, cache SQLite, caches em memória de cotações/câmbio, locks, TTL, expurgo/LRU e fallback vencido. Erros de certificado falham de forma segura, sem retry que desative validação. Dependências injetadas sem importar a fachada; normalização de provedores permanece em `portfolio.py`. |
-| `portfolio_events.py` | Deduplicação dos ativos elegíveis, consulta e parsing de eventos futuros; usa B3 para proventos e eventos societários de ativos brasileiros, Nasdaq para internacionais e Yahoo Finance como fallback, com transporte/cache injetados e sem cálculo de valor total estimado. |
+| `portfolio_events.py` | Deduplicação dos ativos elegíveis, consulta, parsing e estimativa bruta de eventos futuros; usa B3 para proventos e eventos societários de ativos brasileiros, Nasdaq para internacionais e Yahoo Finance como fallback, com transporte/cache injetados e quantidade aberta atual. |
 | `market_calendar.py` | Download limitado e TLS-verificado da planilha nacional ANBIMA, parsing pelo leitor XLS interno, atualização anual transacional e consulta do calendário local de dias sem liquidação; não usa BrasilAPI. |
 | `portfolio_valuation.py` | `PositionValuation`: valor por data de renda fixa/poupança, impostos, custódia, aniversários, variação diária e fatores mensais compartilhados. Sem SQL/HTTP; recebe provedores e relógio na composição. |
 | `portfolio_returns.py` | `PortfolioReturns`: série mensal por moeda, baseline e benchmarks CDI/IPCA; recebe valorização por data e carregador opcional da carteira, sem duplicar juros/impostos. Caches de fatores locais à chamada. |
@@ -387,9 +442,14 @@ Utilitários puros compartilhados preservam as fronteiras funcionais: `money.py`
 | `consultor_catalog.py` | Catálogo fechado, perfis educacionais, períodos, validações de seleção, prompts e estrutura de resposta; sem persistência ou transporte. |
 | `consultor_errors.py` | Definição única de `ConsultorError`, reexportada pela fachada e compartilhada por catálogo/configurações sem importações circulares. |
 | `consultor_provider.py` | Mensagens minimizadas, payloads dos provedores e transporte HTTP; dependências injetáveis e erros traduzidos pela fachada. Valida o endpoint via `ai_endpoint_security` e bloqueia redirecionamentos. Sem acesso ao SQLite. |
-| `consultor_context.py` | Builders dos nove contextos, agregação e compactação dos dados e formatação monetária de borda; reutiliza serviços de domínio e posições recebidas. Não acessa configuração, histórico ou transporte de IA. A fachada valida a seleção via catálogo e enriquece o contexto com perfis via configurações; reexporta os builders. |
+| `consultor_context.py` | Builders dos nove contextos, agregação e compactação dos dados e formatação monetária de borda; reutiliza serviços de domínio e posições recebidas. Inclui compromissos de objetivos/empréstimos e linha do tempo de 90 dias por moeda para faturas abertas e lançamentos futuros em contas de liquidez/carteira digital, mantendo contas de investimento separadas. Não acessa configuração, histórico ou transporte de IA. |
 | `consultor_history.py` | Persistência/listagem/expurgo das análises, quota diária e cooldown de falhas, isolados do executor e da configuração. Ver [[specs/consultor]]. |
-| `imports.py` | Leitura de arquivos externos legados e planilhas modelo. Ver [[importacao-dados]]. |
+| `imports.py` | Orquestração do fluxo de importação: prévia, validação, deduplicação, aprendizado de ajustes e persistência de arquivos externos legados e planilhas modelo. Ver [[importacao-dados]], [[desacoplamento-importacao-parsers]]. |
+| `import_utils.py` | Utilitários puros compartilhados pela importação: normalização de chave, data, valor monetário e exceção `ImportError`. |
+| `import_parsers.py` | Leitura de formatos tabulares (`.xls`, `.xlsx`, `.csv`) e helpers de cabeçalho/célula. Sem acesso ao banco. Ver [[importacao-dados]], [[desacoplamento-importacao-parsers]]. |
+| `import_ofx.py` | Leitura de extratos `.ofx`/`.qfx`. Sem acesso ao banco. Ver [[importacao-dados]], [[desacoplamento-importacao-parsers]]. |
+| `import_templates.py` | Geração de modelos `.xlsx` do sistema. Sem acesso ao banco. Ver [[importacao-dados]], [[desacoplamento-importacao-parsers]]. |
+| `import_adjustments.py` | Aprendizado local de correções importadas ou explicitamente ignoradas como duplicidade, isolado por usuário, conta/cartão, descrição original normalizada e tipo. |
 | `xlsx_security.py` | Fronteira defensiva dos pacotes XLSX: valida o contêiner ZIP, limita expansão e compressão, normaliza caminhos internos e faz leituras limitadas antes do parsing XML, sem persistência. Ver [[importacao-dados]]. |
 | `operation_logs.py` | Auditoria funcional das operações do usuário. Ver [[historico-operacoes]]. |
 | `emailer.py` | Envio SMTP do código de recuperação de senha. Ver [[recuperacao-senha]]. |
@@ -415,7 +475,7 @@ O arquivo SQLite recebe `journal_mode=WAL` uma vez no ciclo de inicialização; 
 
 ### Baseline e migração para a linha v2
 
-O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento operacional do SQLite inaugura `20001`, a política global de backup usa `20002` e a precisão de oito casas das quantidades do Portfólio leva o schema atual a `20003`. A tabela `schema_migrations` registra baseline e passos posteriores, enquanto `user_version` seleciona e ordena as migrações. Banco ausente é criado diretamente na versão atual; bancos entre `20000` e `20002` avançam transacionalmente em ordem até `20003`; versões futuras ou intermediárias desconhecidas são recusadas. Um `finance.db` com `user_version = 0` continua tratado como legado: na abertura, `financeiro/database_migrations.py` orquestra a cópia de trabalho, as compatibilizações históricas via `financeiro/database_compatibility.py::normalize_legacy_schema`, o candidato compacto por `VACUUM INTO`, as validações de integridade/chaves estrangeiras/versão/contagens e a promoção recuperável. O original passa a `data/finance-v1.bkp`, que nunca é sobrescrito, enquanto o candidato mantém o nome ativo `data/finance.db`. Falhas anteriores à promoção preservam o nome original; falha na segunda renomeação tenta restaurá-lo. Ver [[specs/migracao-banco-v2]] e [[adr/0012-fundacao-v2-contrato-e-migracao-de-dados]].
+O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento operacional do SQLite inaugura `20001`, a política global de backup usa `20002`, a precisão de oito casas das quantidades do Portfólio usa `20003`, Objetivos Financeiros usa `20004`, Empréstimos usa `20005` e a identidade estável de categorias usa `20006` e o reconhecimento de pagamentos após conciliação usa `20007`; `20008` adiciona `loans.amortization_system` (Price ou SAC), preservando contratos existentes como Price; `20009` acrescenta indexador, saldo principal/data-base e taxa remuneratória, com valores neutros ou nulos nos contratos existentes; `20010` cria tabelas para monitoramento de crédito rotativo, histórico de condições e vínculos a pagamentos existentes sem alterar os lançamentos legados; `20011` persiste `asset_key` e seu índice de exclusividade em `financial_goal_funding_sources`, mantendo os vínculos antigos pela referência canônica; `20012` cria a configuração isolada por provedor de IA e atualiza a restrição de provedores, preservando a configuração remota ativa. A tabela `schema_migrations` registra baseline e passos posteriores, enquanto `user_version` seleciona e ordena as migrações. Banco ausente é criado diretamente na versão atual; bancos entre `20000` e `20011` avançam transacionalmente em ordem até `20012`; versões futuras ou intermediárias desconhecidas são recusadas. Um `finance.db` com `user_version = 0` continua tratado como legado: na abertura, `financeiro/database_migrations.py` orquestra a cópia de trabalho, as compatibilizações históricas via `financeiro/database_compatibility.py::normalize_legacy_schema`, o candidato compacto por `VACUUM INTO`, as validações de integridade/chaves estrangeiras/versão/contagens e a promoção recuperável. O original passa a `data/finance-v1.bkp`, que nunca é sobrescrito, enquanto o candidato mantém o nome ativo `data/finance.db`. Falhas anteriores à promoção preservam o nome original; falha na segunda renomeação tenta restaurá-lo. Ver [[specs/migracao-banco-v2]] e [[adr/0012-fundacao-v2-contrato-e-migracao-de-dados]].
 
 ### Tabelas
 
@@ -430,13 +490,21 @@ O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento oper
 | `credit_cards` | `credit_cards.py` — Ver [[cartoes]]. |
 | `credit_card_transactions` | `credit_cards.py` — Ver [[cartoes]]. |
 | `credit_card_payments` | `credit_cards.py` — Ver [[cartoes]]. |
-| `categories` | `categories.py` — Ver [[categorias-tags-gestao]]. |
+| `categories` | `categories.py` — taxonomia de cada usuário; `system_key` identifica categorias sem depender do nome exibido. Ver [[categorias-tags-gestao]]. |
 | `subcategories` | `categories.py` — Ver [[categorias-tags-gestao]]. |
 | `tags` | `categories.py` — Ver [[categorias-tags-gestao]]. |
 | `transactions` | `transactions.py` — Ver [[lancamentos]]. |
 | `transaction_tags` | `transactions.py` — Ver [[lancamentos]]. |
 | `credit_card_transaction_tags` | `credit_cards.py` — Ver [[cartoes]]. |
 | `spending_limits` | `spending_limits.py` — Ver [[limites-gastos]]. |
+| `financial_goals` | `financial_goals.py` — definição, estado e premissas de projeção. Ver [[specs/objetivos-financeiros]]. |
+| `financial_goal_movements` | `financial_goals.py` — livro auditável de aportes, retiradas e ajustes manuais. Ver [[specs/objetivos-financeiros]]. |
+| `financial_goal_funding_sources` | `financial_goals.py` — vínculos exclusivos por `asset_key` do ativo consolidado; `source_type/source_id` mantêm a referência canônica legada e o saldo acompanha todos os lotes e movimentos, inclusive aportes posteriores. A Reserva de Emergência usa adicionalmente a identidade lógica do investimento, sem separar aportes de Renda Fixa por vencimento. Ver [[specs/objetivos-financeiros]]. |
+| `loans` | `loans.py` — contratos, sistema Price/SAC, indexador, principal informado/data-base, taxa remuneratória e compromisso nominal; cálculos separados por moeda. Ver [[specs/emprestimos-quitacao]]. |
+| `loan_payment_links` | `loans.py` — referências aos lançamentos existentes e estado de reconhecimento após conciliação; não cria movimentos financeiros duplicados. Ver [[specs/emprestimos-quitacao]]. |
+| `revolving_loans` | `revolving_loans.py` — saldos, taxas, data-base, modalidade, status e referência ao residual existente de cartão. Ver [[specs/emprestimos-quitacao]]. |
+| `revolving_loan_terms_history` | `revolving_loans.py` — histórico de saldo e premissas por data de vigência. Ver [[specs/emprestimos-quitacao]]. |
+| `revolving_loan_payment_links` | `revolving_loans.py` — associações a lançamentos de conta já existentes, reconhecidas após conciliação. Ver [[specs/emprestimos-quitacao]]. |
 | `investment_opening_positions` | `portfolio.py` — inclui `emergency_reserve_eligible`; desde o schema `20003`, `quantity_micros` preserva o nome legado, mas representa unidades de `1e-8`. Ver [[investimentos-portfolio]]. |
 | `investment_operations` | `transactions.py` grava aportes e `portfolio.py` consolida; inclui `emergency_reserve_eligible`; desde o schema `20003`, `quantity_micros` preserva o nome legado, mas representa unidades de `1e-8`. Ver [[investimentos-portfolio]]. |
 | `investment_redemptions` | `portfolio.py` — Ver [[investimentos-portfolio]]. |
@@ -447,20 +515,25 @@ O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento oper
 | `market_holidays` | `market_calendar.py` — calendário nacional ANBIMA atual, sem histórico de versões. Ver [[investimentos-portfolio]], [[adr/0016-calendario-mercado-anbima]]. |
 | `market_calendar_state` | `market_calendar.py` — controle da fonte, última tentativa/importação, ano verificado, hash e quantidade de feriados. |
 | `user_ai_settings` | `secure_config.py` — metadados não secretos de configuração opcional de IA por usuário; segredo fica em `secure_configs`. Ver [[tendencias-saude-financeira]]. |
+| `user_ai_provider_settings` | `secure_config.py` — endpoint, modelo e parâmetros não secretos de cada provedor de IA salvo pelo usuário; apenas um provedor é referenciado como ativo em `user_ai_settings`. Ver [[specs/consultor]], [[adr/0023-configuracoes-ia-por-provedor]]. |
+| `ai_execution_settings` | `ai_execution.py` — política compartilhada por usuário: prioridade local/remota, `local_model_id`, consentimento de transporte remoto e ordem efetiva com fallback determinístico. |
 | `secure_configs` | `secure_config.py` — envelopes criptografados por usuário para SMTP, IA, Mais Retorno e senha lembrada do backup; `source_path` indica arquivo legado migrado quando aplicável. Ver [[specs/preferencias-abas]], [[adr/0010-segredos-criptografados-sqlite]]. |
 | `backup_settings` | `backup_settings.py` — política única da instalação, usuário responsável, frequência, retenção e estado da última execução; nunca contém senha em claro. |
-| `consultor_settings` | `database.py` — configuração do Consultor por usuário (`consultor_enabled`, `investor_profile`, `data_access_consent`). Ver [[specs/consultor]]. |
+| `consultor_settings` | `consultor_settings.py` — configuração do Consultor por usuário (`consultor_enabled`, `investor_profile`); a política de IA fica em `ai_execution_settings`. Ver [[specs/consultor]]. |
 | `consultor_analyses` | `database.py` — histórico de execuções bem-sucedidas do Consultor, indexado por usuário, data e `analysis_id` para leitura e quota diária. Ver [[specs/consultor]]. |
 | `consultor_perfil_complementar` | `database.py` — payload criptografado do Perfil Complementar por usuário (`payload_enc`, `schema_version`). Ver [[specs/consultor]]. |
 | `notification_reads` | `database.py` — registro de leitura de informativos do Cockpit por usuário (`user_id`, `notification_id`, `seen_at`). Ver [[specs/alertas-cockpit]]. |
+| `import_adjustments` | `import_adjustments.py` — correções de descrição/classificação para prévias futuras após importação bem-sucedida ou duplicidade explicitamente ignorada, por usuário e origem financeira. |
 
 `transactions` e `credit_card_transactions` persistem `normalized_description` para a classificação assistida. Ambas também mantêm valor normalizado em BRL (`amount_brl_cents`); em moedas estrangeiras sem cotação manual, a normalização usa a última PTAX de venda disponível até a data do lançamento. Bancos existentes são retroalimentados de forma idempotente durante a inicialização.
 
-`user_ai_settings` armazena somente provedor, endpoint/base URL, modelo, estado ligado/desligado, autenticação e parâmetros operacionais. Chaves de API de IA, senha SMTP e chaves de integrações opcionais são salvas em `secure_configs.payload_enc` como envelopes criptografados por usuário; APIs nunca devem retornar o segredo. Instalações antigas com `data/*_config_user_{id}.enc` continuam legíveis: o payload criptografado é copiado para `secure_configs` no primeiro uso, sem exigir que o usuário recadastre a chave.
+`import_adjustments` guarda correções de descrição, categoria, subcategoria e tags feitas na revisão quando a linha é importada com sucesso ou explicitamente ignorada como duplicidade ativa. A confirmação revalida a duplicidade antes de salvar o aprendizado; ignorar não cria nem altera lançamento. A chave primária de busca é a descrição original normalizada, com um alias normalizado da descrição editada; ambas são limitadas ao usuário, tipo de lançamento e conta ou cartão. As regras locais são reaplicadas na próxima prévia e não gravam correções de linhas apenas desmarcadas ou rejeitadas.
+
+`user_ai_settings` referencia o provedor ativo e mantém o estado geral da IA; `user_ai_provider_settings` conserva endpoint, modelo, autenticação e parâmetros operacionais isolados por usuário e provedor. Chaves de API de IA são salvas por provedor em `secure_configs.payload_enc` como envelope criptografado por usuário; APIs nunca devem retornar o segredo. Instalações antigas com `data/*_config_user_{id}.enc` continuam legíveis: o payload criptografado é copiado para `secure_configs` no primeiro uso e a configuração legada ativa é associada ao provedor sem exigir que o usuário recadastre a chave.
 
 A chave mestra padrão de `secure_config.py` fica fora de `data/`, em `secure/config.key` ao lado da pasta de dados; `data/email_config.key` continua aceito e é copiado para o novo caminho no primeiro uso. Operações de servidor podem fixar o caminho com `SISTEMA_FINANCEIRO_CONFIG_KEY_PATH` ou fornecer o material diretamente por `SISTEMA_FINANCEIRO_CONFIG_KEY`.
 
-Após inicializar e migrar o banco, o processo verifica a política global de backup antes de abrir o servidor HTTP. Se ela estiver vencida e possuir senha lembrada, executa uma única cópia online consistente que inclui todos os usuários do SQLite. Travas em memória impedem criações/restaurações simultâneas no processo; o WAL mantém leituras disponíveis durante a cópia. A restauração exige validação autenticada, token efêmero vinculado ao responsável e nova confirmação com senha; a promoção só ocorre após criar um `.sfbackup` de segurança do estado ativo.
+Após inicializar e migrar o banco, o processo verifica a política global de backup antes de abrir o servidor HTTP. Se ela estiver vencida e possuir senha lembrada, executa uma única cópia online consistente que inclui todos os usuários do SQLite. Destinos indisponíveis registram falha e geram alerta crítico para o responsável, sem impedir a abertura do servidor. Travas em memória impedem criações/restaurações simultâneas no processo; o WAL mantém leituras disponíveis durante a cópia. A restauração exige validação autenticada, token efêmero vinculado ao responsável e nova confirmação com senha; a promoção só ocorre após criar um `.sfbackup` de segurança do estado ativo.
 
 ### Índices principais
 
@@ -541,8 +614,8 @@ Ver [[lancamentos]].
 
 1. O frontend aguarda 300 ms após a digitação da descrição.
 2. `GET /api/classification-suggestion` normaliza descrição e grupo.
-3. SQLite busca correspondências exatas, isoladas por usuário, nos índices de lançamentos de conta e cartão.
-4. O backend agrega suporte por categoria/subcategoria e só retorna resultado com pelo menos 2 ocorrências e 80% de dominância.
+3. SQLite busca correspondências exatas, isoladas por usuário, nos índices de lançamentos de conta e cartão; se houver origem informada com pelo menos 2 confirmações, prioriza apenas essa conta ou cartão.
+4. Sem suporte contextual suficiente, o backend usa o histórico geral. Em ambos os casos agrega por categoria/subcategoria e só retorna resultado com pelo menos 2 ocorrências e 80% de dominância.
 5. O frontend preenche campos ainda não alterados manualmente e ignora respostas obsoletas; falhas nunca bloqueiam o cadastro.
 
 Ver [[classificacao-assistida]], [[adr/0006-classificacao-assistida-local]].
@@ -568,7 +641,7 @@ Ver [[cartoes]].
 6. Resgates usam FIFO; encerramentos movem posições para histórico.
 7. Ativos em moeda estrangeira exibidos na moeda da carteira; conversão via lançamentos de câmbio.
 8. Consolidações do Portfólio mantêm valores exibidos na moeda original, mas expõem valor atual normalizado em BRL para a escala das barras visuais, usando cotação do fechamento anterior quando a moeda não é BRL.
-9. A UI do Portfólio carrega a aba **Posição** primeiro; Análise, Eventos, Histórico e rentabilidade detalhada são renderizados/carregados sob demanda. Eventos usa rota própria, somente para posições abertas de renda variável, sem repetir a valorização da carteira; a agenda futura cobre o mês atual e os dois seguintes, é agrupada por competência, virtualizada quando extensa e desmontada ao trocar de aba. Para a B3, inclui proventos, bonificações, desdobramentos e grupamentos compatíveis com a espécie do ativo. A Data ex derivada de `lastDatePrior` avança pelo calendário nacional ANBIMA persistido localmente; a data de pagamento é opcional. Ausência de anúncio ou calendário resulta em estado vazio neutro, sem aviso de erro.
+9. A UI do Portfólio carrega a aba **Posição** primeiro; Análise, Eventos, Histórico e rentabilidade detalhada são renderizados/carregados sob demanda. Eventos usa rota própria, somente para posições abertas de renda variável, e pode expor uma estimativa bruta por `valor por cota/ação × quantidade aberta atual`, sem prometer valor líquido; a agenda futura cobre o mês atual e os dois seguintes, é agrupada por competência, virtualizada quando extensa e desmontada ao trocar de aba. Para a B3, inclui proventos, bonificações, desdobramentos e grupamentos compatíveis com a espécie do ativo. A Data ex derivada de `lastDatePrior` avança pelo calendário nacional ANBIMA persistido localmente; a data de pagamento é opcional. Ausência de anúncio ou calendário resulta em estado vazio neutro, sem aviso de erro.
 10. A central de Informativos reutiliza o calendário futuro de Eventos e filtra somente a semana corrente; nenhuma chamada carrega histórico desde a primeira aquisição.
 11. Renda fixa e Poupança exibem variação do dia calculada como a diferença do valor na curva entre hoje e o dia anterior (base limitada à data de aquisição), reutilizando `fixed_income_value_as_of`/`savings_value_as_of` com cache de fatores compartilhado; dias sem taxa publicada produzem variação zero em pós-fixados.
 
@@ -576,7 +649,7 @@ Ver [[investimentos-portfolio]].
 
 ### Cockpit e Relatórios
 
-1. `GET /api/cockpit?month=AAAA-MM` consolida lançamentos de conta pelo mês selecionado e lançamentos de cartão pela fatura (`invoice_month`).
+1. `GET /api/cockpit?month=AAAA-MM` consolida lançamentos de conta pelo mês selecionado e lançamentos de cartão pela fatura (`invoice_month`). O payload `open_debts.trend_by_currency` compara, por moeda, as parcelas abertas na competência selecionada contra a competência anterior para apresentação do indicador de tendência no card de Dívidas.
 2. `GET /api/cockpit/calendar` retorna contas a receber/pagar atrasadas e vencimentos de renda fixa em 30 e 60 dias, calculados pela data atual do servidor, independentemente do mês selecionado. Ver [[specs/cockpit-calendario]].
 3. O Cockpit usa um seletor mensal compartilhado pelas abas **Situação do mês**, **Calendário**, **Tendências** e **Saúde Financeira**.
 4. Planejamento do mês considera receitas/despesas/investimentos recorrentes, incluindo recorrências de cartão.
@@ -585,14 +658,19 @@ Ver [[investimentos-portfolio]].
 7. Lançamentos de cartão entram em relatórios e limites pela competência da fatura.
 8. `GET /api/reports/category-evolution` retorna séries mensais por categoria/subcategoria para o drawer de evolução, com `periodo` igual a `3m`, `6m`, `12m`, `ytd` ou `all`. `categories.py` preserva a leitura/competência; `reports.build_evolution_presentation` acrescenta `total_cents`, `trend_percent` (nullable) e `forecast` (12 pontos SMA), mantendo `evolution` compatível. Frontend apenas seleciona o horizonte e formata/desenha.
 9. O consolidado `currency_totals` do Cockpit usa três consultas agregadas e limitadas ao usuário/competência: saldos por conta, faturas do mês por cartão e reservas conciliadas ainda não pagas. A rota não chama os leitores detalhados de lançamentos, compras ou pagamentos e não constrói o mapa de datas da projeção do Extrato.
-10. A Central de Notificações do Cockpit expõe `GET /api/cockpit/notifications` compilando no backend os alertas críticos (limites excedidos, saldo negativo projetado, contas/faturas vencidas) e informativos periódicos (dividendos e vencimentos da semana), mantendo o frontend em `web/` puramente de apresentação para os indicadores de abas e o flyout global em camada superior de sobreposição (evitando problemas de z-index/clipping). `POST /api/cockpit/notifications/mark-seen` registra leitura de informativos por usuário; o `app.js` traduz somente os metadados de ação em navegação contextual para Limites, Extrato, Cartões, Calendário ou Portfólio.
+10. A Central de Notificações do Cockpit expõe `GET /api/cockpit/notifications` compilando no backend os alertas críticos (limites excedidos, saldo negativo projetado, contas/faturas vencidas, falha de backup para o responsável e indisponibilidade de recuperação de senha por falta de configuração SMTP utilizável) e informativos periódicos (dividendos e vencimentos da semana). O alerta de recuperação é individual por usuário, consulta a configuração SMTP criptografada sem expor a senha de app e direciona a Preferências > Recuperação por email; desaparece quando remetente, senha e servidor SMTP estão configurados. O frontend em `web/` permanece de apresentação para os indicadores e flyout global; `POST /api/cockpit/notifications/mark-seen` registra leitura de informativos por usuário; o `app.js` traduz os metadados de ação em navegação contextual para Limites, Extrato, Cartões, Calendário, Portfólio ou Preferências.
 
 Ver [[relatorios]], [[limites-gastos]], [[specs/cockpit-calendario]], [[specs/alertas-cockpit]].
 
 ### Importação de Arquivos
 
-1. Parser de arquivos externos legados (`.xls`/`.csv`) em `imports.py`.
-2. Importação estruturada via modelos `.xlsx` do próprio sistema.
+1. `import_parsers.py` lê formatos tabulares (`.xls`, `.xlsx`, `.csv`); `import_ofx.py` lê `.ofx`/`.qfx`; `import_templates.py` gera modelos `.xlsx` do sistema.
+2. `imports.py` orquestra a prévia seletiva, validação, deduplicação, aprendizado de ajustes e persistência, usando os parsers e o gerador de templates como dependências puras.
+3. A revisão valida categorias/subcategorias existentes e compatíveis com o tipo; tags existentes podem ser sugeridas e tags novas podem ser criadas pelo usuário.
+4. Ajustes confirmados de descrição/classificação são aprendidos por usuário e instrumento em `import_adjustments`, tanto em importações bem-sucedidas quanto em linhas explicitamente ignoradas após revalidar a duplicidade; ignorar não altera lançamentos.
+5. A prévia identifica duplicatas apenas por igualdade de instrumento, tipo, data, valor, categoria e subcategoria. O usuário pode ignorar ou substituir descrição/classificação/tags/observações do candidato; múltiplos candidatos exigem seleção. A confirmação revalida o candidato na transação de importação e não altera os campos que identificam a duplicidade.
+6. A consulta dinâmica de candidatos é feita nas rotas existentes de importação por meio do modo `duplicate_check`, sem novo endpoint nem conciliação automática.
+7. A confirmação retorna os detalhes de todas as linhas importadas e ignoradas; o frontend apresenta cada resultado em uma linha compacta e mantém os motivos de descarte sem limite de 50 itens.
 
 Ver [[importacao-dados]].
 
@@ -634,6 +712,70 @@ Decisões não triviais estão documentadas como ADRs para preservar o raciocín
 
 ## Changelog
 
+- `4.68` — 2026-11-27 — Inclui `localhost` na lista de origens locais aceitas pelo backend, mantendo o login compatível quando a homologação é aberta por esse alias.
+- `4.67` — 2026-11-26 — Documenta os blocos visíveis de destino nos formulários de Lançamentos, com seletor sincronizado e logos de conta/emissor/bandeira.
+- `4.66` — 2026-11-26 — Documenta `open_debts.trend_by_currency`, que compara as parcelas abertas nas competências selecionada/anterior para o indicador discreto do card de Dívidas do Cockpit.
+- `4.65` — 2026-11-26 — Sincroniza os metadados da arquitetura com o contrato atual do app e com a documentação do schema `20012`.
+- `4.64` — 2026-11-26 — Atualiza o contrato da rota de Eventos com `estimated_value_micros`, calculado no backend a partir da quantidade aberta atual, e documenta a natureza bruta da estimativa.
+- `4.63` — 2026-11-18 — Registra a migração `20012`, garantindo que bancos existentes recebam a tabela de configurações por provedor e a permissão de uso do DeepSeek.
+- `4.62` — 2026-11-18 — Documenta `user_ai_provider_settings`, o isolamento de endpoints/modelos por provedor e o payload criptografado de credenciais múltiplas, incluindo DeepSeek. Ver [[adr/0023-configuracoes-ia-por-provedor]].
+- `4.57` — 2026-11-01 — O Consultor remoto passa a usar orçamento de saída com piso de 2500 e teto de 4000 tokens (`CONSULTOR_REMOTE_MIN_OUTPUT_TOKENS`/`CONSULTOR_REMOTE_MAX_OUTPUT_TOKENS` em `financeiro/consultor.py`), porque o raciocínio interno do Gemini consome o mesmo limite e truncava as seções obrigatórias com 700–900 tokens; a análise local mantém 900. Ver [[adr/0022-orcamento-tokens-saida-consultor]] e [[specs/consultor]] v2.37.
+- `4.58` — 2026-11-18 — Documenta o catálogo persistente de modelos WebLLM em `ai_execution_settings.local_model_id`, cache separado por modelo e controles de download, atualização e remoção do modelo selecionado. Ver [[adr/0019-inferencia-local-webllm]] v0.6 e [[specs/consultor]] v2.40.
+- `4.59` — 2026-11-18 — Documenta o fallback local temporário para Gemma 3 1B quando o modelo selecionado perde o dispositivo GPU por falta de memória durante a geração. Ver [[adr/0019-inferencia-local-webllm]] v0.7 e [[specs/consultor]] v2.41.
+- `4.61` — 2026-11-18 — Documenta o cache-buster v182 e o retry do Gemma 3 1B no contexto principal após falha serializada do Worker WebLLM no Safari. Ver [[adr/0019-inferencia-local-webllm]] v0.9.
+- `4.60` — 2026-11-18 — Documenta o cache-buster v181 dos módulos WebLLM e a invalidação dos módulos pais (`app.js`, `cockpit-view.js` e Preferências), necessária para que a produção carregue o fallback local atualizado após alterações do cliente/worker. Ver [[specs/consultor]] v2.42.
+- `4.56` — 2026-10-31 — Documenta o limite de itens enviados pelo card Melhor Destino ao modelo local e a janela de contexto de 8192 tokens do WebLLM, com [[adr/0021-janela-contexto-local-consultor]] e [[specs/consultor]] v2.34.
+- `4.55` — 2026-10-28 — Documenta a rota `/api/financial-goals/funding-options`, que centraliza no núcleo a lista de origens para vínculo de objetivos.
+- `4.54` — 2026-10-27 — Documenta o schema `20011` e a identidade persistente dos ativos vinculados a objetivos.
+- `4.53` — 2026-10-19 — Documenta os headers `Cache-Control: no-store` e `Pragma: no-cache` aplicados às respostas JSON da API.
+- `4.52` — 2026-10-18 — Atualiza a arquitetura da view de Limites/Objetivos e sincroniza a versão com as specs revisadas de frontend, limites e objetivos.
+- `4.51` — 2026-10-12 — Documentada a separação de `financeiro/imports.py` em `import_utils.py`, `import_parsers.py`, `import_ofx.py` e `import_templates.py`.
+- `4.50` — 2026-10-11 — Documenta a pesquisa web macroeconômica sem dados do usuário, restrita à preparação de Análise da Carteira e condicionada à política de IA.
+
+- `4.49` — 2026-10-10 — Documenta os controles de preparo, estado e remoção do modelo WebLLM no cache do navegador; instalações por servidor não armazenam nem compartilham pesos.
+- `4.48` — 2026-10-10 — Centraliza em `ai_execution.py` a política de IA local/remota/determinística, consumida por Consultor e Tendências; adiciona rotas de preferência e preparo local de Tendências.
+- `4.47` — 2026-10-10 — Documenta a implantação em andamento da inferência local WebLLM no Consultor, suas rotas de preparação/conclusão e a prioridade local/remota por usuário. Ver [[specs/consultor]] e [[adr/0019-inferencia-local-webllm]].
+
+- `4.46` — 2026-10-10 — Documenta aprendizado de correções em duplicidades ignoradas, com revalidação e sem escrita financeira.
+- `4.45` — 2026-10-05 — Documenta retorno integral e apresentação compacta das linhas importadas e ignoradas.
+- `4.44` — 2026-10-05 — Documenta validação de classificação compatível e detecção/substituição seletiva de duplicatas na prévia de importação.
+- `4.43` — 2026-10-05 — Documenta descrição original e editável na prévia, busca de aprendizado pela descrição corrigida e sugestões de tags em uma linha.
+- `4.42` — 2026-10-05 — Documenta opções de classificação devolvidas pela prévia de importação para seleção de categorias, subcategorias e tags.
+- `4.41` — 2026-10-05 — Documenta `import_adjustments`, o módulo de aprendizado por instrumento e a reaplicação de correções somente após importação bem-sucedida.
+- `4.40` — 2026-09-27 — Documenta o alerta individual de recuperação de senha na Central, a verificação SMTP criptografada e o atalho para Preferências.
+- `4.39` — 2026-09-27 — Documenta a rota de reinício de provisão anual, com ajuste auditável e manutenção de vínculos a investimentos com saldo.
+- `4.38` — 2026-09-27 — Documenta a aba Histórico, a listagem opcional de contratos arquivados e a preservação de pagamentos, distinguindo contratos arquivados com saldo em aberto.
+- `4.37` — 2026-09-27 — Documenta as jornadas separadas Quitar agora/Amortizar e o cálculo de quitação pelo principal atual estimado.
+- `4.36` — 2026-09-27 — Documenta o uso da última taxa diária CDI publicada como premissa constante, com data de referência e convenção de 252 dias úteis.
+- `4.35` — 2026-09-27 — Registra a comparação hipotética da economia de quitação com os mesmos aportes investidos a 100% CDI bruto.
+- `4.34` — 2026-09-26 — Documenta a estimativa futura de indexadores pela janela móvel de doze meses oficiais e a revisão obrigatória do principal após pagamento conciliado posterior à data-base.
+- `4.33` — 2026-09-25 — Registra que o alerta de troca fica lido após salvar o Price iniciado no rascunho e não repete o atalho.
+- `4.32` — 2026-09-25 — Documenta a ação do alerta de troca, que prepara um rascunho Price editável sem criar o contrato automaticamente.
+- `4.31` — 2026-09-25 — Atualiza detalhes do endpoint de estudo individual do rotativo, incluindo horizonte comum e limite da projeção.
+- `4.30` — 2026-09-25 — Documenta endpoint de estudo individual do rotativo e sua comparação determinística com proposta Price.
+- `4.29` — 2026-09-25 — Documenta schema `20010`, rotas iniciais e integrações unidirecionais do monitoramento de Crédito Rotativo.
+- `4.28` — 2026-09-25 — Registra a fronteira planejada do Crédito Rotativo: Contas/Cartões alimentam o monitoramento e Empréstimos não gera movimentos financeiros.
+- `4.27` — 2026-09-25 — Falha de backup automático não bloqueia a inicialização e aparece na Central de Notificações para o responsável.
+- `4.26` — 2026-09-25 — Estratégias de quitação incluem contratos indexados e apresentam correção estimada separadamente.
+- `4.25` — 2026-09-25 — Simulação individual de empréstimo calcula correção histórica e hipótese anual futura para contratos indexados.
+- `4.24` — 2026-09-25 — Schema `20009` documenta os dados contratuais para indexação; a projeção com fatores oficiais permanece em implementação.
+- `4.23` — 2026-09-25 — Schema `20008` persiste o sistema Price/SAC; a API de empréstimos e os estudos aplicam a amortização selecionada.
+- `4.22` — 2026-09-25 — A listagem de empréstimos expõe principal e juros Price estimados para o resumo de transparência da V1.1.
+- `4.21` — 2026-09-25 — Exclusão definitiva de empréstimo exige senha, remove associações sem apagar lançamentos; arquivamento usa rota própria.
+- `4.20` — 2026-09-25 — Pagamentos vinculados só amortizam o compromisso após conciliação; schema `20007` adiciona estado de reconhecimento idempotente.
+- `4.19` — 2026-09-25 — A aba Objetivos carrega objetivos e Reserva de Emergência em uma única rota e reutiliza o mesmo snapshot valorizado do Portfólio.
+- `4.18` — 2026-09-25 — Builders do Consultor documentados com agregados de metas/recursos reservados, empréstimos por moeda e projeção de 90 dias com faturas abertas e lançamentos futuros registrados.
+- `4.17` — 2026-09-25 — Documenta Empréstimos e Financiamentos como MVP implementado e corrige a descrição visual para a barra de quitação; versão do app `2.1.0`.
+- `4.16` — 2026-09-24 — Schema `20006` dá identidade estável à categoria de pagamentos de empréstimos; renomear a categoria não interrompe a associação.
+- `4.15` — 2026-09-24 — Formulário de Lançamentos passa a associar pagamentos aos empréstimos no backend; painel apresenta gráfico mensal e confirmação de arquivamento.
+
+- `4.14` — 2026-09-24 — Efeito Borboleta passa a hospedar os estudos determinísticos de Empréstimos em aba própria; `loans-view.js` concentra cadastro, acompanhamento, pagamentos e alimentação dos formulários de simulação.
+- `4.13` — 2026-09-24 — Registra rotas, tabelas e módulo Python da funcionalidade Empréstimos.
+
+- `4.12` — 2026-09-24 — Rota da classificação assistida documenta origem opcional e seleção contextual por conta/cartão.
+- `4.11` — 2026-09-24 — Documentada a prioridade contextual por conta/cartão na classificação assistida, mantendo fallback ao histórico geral.
+- `4.10` — 2026-09-23 — Objetivos passam a vincular ativos de investimento consolidados; o valor atual agregado compõe saldo e projeções, sem vínculo direto com contas.
+- `4.9` — 2026-09-23 — Adicionados schema `20004`, domínio, rotas e fluxo frontend de Objetivos Financeiros, com exclusividade em relação à Reserva de Emergência e projeções renderizadas pela fundação ApexCharts da V2.
 - `4.8` — 2026-09-11 — Resgates passam a reduzir o valor manual correspondente pelo bruto dentro da mesma transação SQLite da baixa FIFO e do crédito líquido, preservando rollback e isolamento por posição.
 - `4.7` — 2026-09-11 — Portfólio passa a preservar quantidades com oito casas no schema `20003`; o contrato separa a quantidade operacional exata da exibição arredondada e mantém o nome legado das colunas para compatibilidade.
 - `4.6` — 2026-09-05 — Documentada a arquitetura do backup completo da instalação: schema `20002`, política global multiusuário, cinco rotas, AES-256-GCM incremental, execução na abertura, retenção autenticada e restauração com salvaguarda e acesso exclusivo durante a promoção.
@@ -663,6 +805,8 @@ Decisões não triviais estão documentadas como ADRs para preservar o raciocín
 - `3.86` — 2026-09-03 — Adicionada fronteira `financeiro/ai_endpoint_security.py` para proteger endpoints configuráveis de IA contra SSRF, com DNS pinning, validação da URL final e variáveis de ambiente `AI_ALLOW_PRIVATE_ENDPOINTS`, `AI_ALLOWED_LOCAL_HOSTS` e `AI_ALLOWED_LOCAL_ENDPOINTS` para operadores.
 
 - `3.85` — 2026-09-03 — Transporte externo passa a falhar fechado em erros TLS de cotações e centraliza leitura JSON limitada para cotações, PTAX, IA, Consultor e versão.
+
+- `4.51` — 2026-10-12 — `financeiro/imports.py` desacoplado em `import_utils.py`, `import_parsers.py` (XLS/XLSX/CSV), `import_ofx.py` e `import_templates.py`; `imports.py` mantém a orquestração do pipeline e reexports compatíveis. Ver [[specs/desacoplamento-importacao-parsers]].
 
 - `3.84` — 2026-09-03 — Lançamentos de Cartões carregam apenas a fatura ativa e cinco totais mensais agregados por `credit_card_invoice.py`; o relatório mensal de tags separa o SQL com competência para preservar o uso dos índices temporais.
 
@@ -805,4 +949,5 @@ Decisões não triviais estão documentadas como ADRs para preservar o raciocín
 - [[sdd]]
 - [[glossario]]
 - [[adr/0001-stack-local-sem-framework]]
+- [[adr/0023-configuracoes-ia-por-provedor]]
 - [[adr/0002-modularizacao-frontend]]

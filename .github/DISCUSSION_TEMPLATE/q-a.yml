@@ -1,0 +1,44 @@
+title: "[Dúvida] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use um título específico, como “Como importar um extrato bancário?” ou “Onde ficam armazenados meus dados financeiros?”. Isso ajuda outras pessoas a encontrar a resposta.
+  - type: input
+    id: question
+    attributes:
+      label: Qual é a sua dúvida?
+      description: Escreva a pergunta completa em uma frase.
+      placeholder: Como faço para configurar uma fatura de cartão?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Qual área do aplicativo está envolvida?
+      options:
+        - Instalação e download
+        - Contas e lançamentos
+        - Cartões e faturas
+        - Investimentos
+        - Importação de extratos
+        - Privacidade e dados locais
+        - Outra área
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: Informe sistema operacional, versão e o que você tentou fazer. Não inclua senhas, tokens ou dados financeiros reais.
+      placeholder: |
+        Sistema operacional:
+        Versão do aplicativo:
+        O que eu tentei:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+      description: O que você esperava que acontecesse?
+    validations:
+      required: true

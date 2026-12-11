@@ -2,14 +2,15 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 1.14
-atualizado: 2026-08-31
+versao: 1.19
+atualizado: 2026-11-26
 relacionados:
   - "[[arquitetura]]"
   - "[[sdd]]"
   - "[[adr/0001-stack-local-sem-framework]]"
   - "[[adr/0002-modularizacao-frontend]]"
   - "[[adr/0003-sqlite-fonte-de-verdade]]"
+  - "[[specs/desacoplamento-importacao-parsers]]"
 tags: [arquitetura, meta, "status/implementado"]
 aliases: ["Qualidade de Código", "Padrões de Qualidade", "Convenções de Código", "Limites de Módulo"]
 ---
@@ -17,7 +18,7 @@ aliases: ["Qualidade de Código", "Padrões de Qualidade", "Convenções de Cód
 # Qualidade de Código
 
 > [!info] Status
-> **implementado** · área: `meta` · versão: `1.14` · atualizado em 2026-08-31 · relacionados: [[arquitetura]], [[sdd]], [[adr/0001-stack-local-sem-framework]], [[adr/0002-modularizacao-frontend]], [[adr/0003-sqlite-fonte-de-verdade]]
+> **implementado** · área: `meta` · versão: `1.19` · atualizado em 2026-11-26 · relacionados: [[arquitetura]], [[sdd]], [[adr/0001-stack-local-sem-framework]], [[adr/0002-modularizacao-frontend]], [[adr/0003-sqlite-fonte-de-verdade]], [[specs/desacoplamento-importacao-parsers]]
 
 ## Objetivo
 
@@ -83,12 +84,12 @@ Primeira aplicação desta política: a análise estática apontou reexports nã
 
 ### Ativação dos limites e da validação automatizada
 
-Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste `tests/test_code_quality.py`. O teste permite explicitamente os módulos grandes já revisados e falha quando surge um novo módulo acima do limite ou quando um módulo revisado cresce além do tamanho registrado. As extrações necessárias estão documentadas em [[specs/desconcentracao-arquitetura-v2]] e [[specs/frontend-modularizacao]].
+Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste `tests/test_code_quality.py`. O teste permite explicitamente os módulos grandes já revisados e falha quando surge um novo módulo acima do limite ou quando um módulo revisado cresce além do tamanho registrado. As extrações necessárias estão documentadas em [[specs/desconcentracao-arquitetura-v2]], [[specs/frontend-modularizacao]] e [[specs/desacoplamento-importacao-parsers]].
 
 ## Pendências
 
 > [!question] Pendências
-> Nenhuma pendência conhecida. As regras desta nota refletem o estado atual do código e devem ser reavaliadas quando novas extrações ou módulos forem implementados.
+> `financeiro/trends.py` permanece acima do sinal heurístico de 1.200 linhas, com 1.519 linhas na revisão atual. O tamanho foi registrado no gate como linha-base revisada, mas o módulo será monitorado: novas funcionalidades de Tendências devem priorizar a extração do bloco de assinaturas para um módulo próprio antes de ampliar novamente a fachada.
 
 ## Fora de escopo
 
@@ -98,6 +99,9 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 
 ## Changelog
 
+- `1.19` — 2026-11-26 — Registra `financeiro/trends.py` como pendência monitorada em 1.519 linhas e atualiza a linha-base do gate de qualidade sem tratar o crescimento como encerrado.
+- `1.18` — 2026-11-11 — Limite revisado de `financeiro/transactions.py` elevado para 1.500 linhas, com folga para novas regras de lançamento sem nova revisão a cada ajuste pequeno; a regra de categoria de empréstimos ficou em `financeiro/loans.py` ([[specs/emprestimos-quitacao]] v0.61).
+- `1.17` — 2026-11-11 — Limite revisado de `financeiro/transactions.py` elevado para 1.397 linhas após a associação de parcelas de série da categoria `loan_payment` ([[specs/emprestimos-quitacao]] v0.61); a regra de categoria ficou em `financeiro/loans.py`.
 - `1.16` — 2026-09-04 — Limite revisado de `financeiro/trends.py` elevado para 1.350 linhas após adição da detecção de limites recorrentemente ultrapassados em [[specs/tendencias-saude-financeira]].
 - `1.15` — 2026-09-03 — `financeiro/database.py` reduzido de 1.332 para 97 linhas após segregação em `database_config.py`, `database_maintenance.py`, `database_compatibility.py`, `database_schema.py` e `database_migrations.py`; removida sua exceção no gate de tamanho de módulos.
 - `1.14` — 2026-08-31 — Instituído gate cumulativo para remoção de código morto e registrada a primeira limpeza evidenciada de imports/atribuição sem consumidores; reexports de compatibilidade do Consultor foram explicitamente preservados.
@@ -116,6 +120,7 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 - `1.6` — 2026-08-31 — Sincronizados frontmatter e callout de status; arquitetura passa a reconhecer explicitamente o gate automatizado já aplicado por `tests/test_code_quality.py`.
 - `1.5` — 2026-08-30 — Atualizada referência de tamanho de `cards-view.js` para 1.209 linhas após adição do badge de bandeira; módulo mantido no conjunto revisado do teste de qualidade.
 - `1.4` — 2026-08-30 — Atualizada referência de tamanho de `cards-view.js` para 1.205 linhas após adição do badge de logo compartilhado; módulo registrado no conjunto revisado do teste de qualidade.
+- `1.15` — 2026-10-12 — Referenciada a extração de `financeiro/imports.py` em [[specs/desacoplamento-importacao-parsers]] como exemplo de divisão por sub-responsabilidade dentro do domínio de importação.
 - `1.3` — 2026-08-30 — Criado `tests/test_code_quality.py` para verificar fronteiras das raízes, detectar cálculo financeiro residual e controlar crescimento de módulos acima do limite revisado.
 - `1.2` — 2026-08-30 — Spec incorporada ao vault e promovida para `implementado`, com pendências encerradas e referências às extrações arquiteturais concluídas.
 - `1.1` — 2026-08-30 — Adicionada a seção de ativação dos limites numéricos e da validação automatizada após as limpezas arquiteturais.
@@ -130,3 +135,4 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 - [[adr/0003-sqlite-fonte-de-verdade]]
 - [[specs/desconcentracao-arquitetura-v2]]
 - [[specs/frontend-modularizacao]]
+- [[specs/desacoplamento-importacao-parsers]]

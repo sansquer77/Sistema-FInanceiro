@@ -2,17 +2,18 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import unicodedata
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from http import HTTPStatus
 
 from financeiro.database import get_connection
 from financeiro.simulations import account_projected_balance_until, month_end_date
-from financeiro.calendar_rules import days_in_month
+from financeiro.calendar_rules import days_in_month, shift_month
 
 MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
 
-# spec: tendencias-saude-financeira v2.25 — critérios 8, 9 e 13
+# spec: tendencias-saude-financeira v2.26 — critérios 8, 9 e 13
 POINT_INCOME_CATEGORIES = {
     "Freelance e Autônomo",
     "Outras Receitas",
@@ -40,10 +41,10 @@ POINT_EXPENSE_SUBCATEGORIES = {
     "Manutenção, Reparos e Reformas",
 }
 
-# spec: tendencias-saude-financeira v2.25 — critério 29
+# spec: tendencias-saude-financeira v2.26 — critério 29
 SUBSCRIPTIONS_CATEGORY = "Assinaturas e Serviços"
 
-# spec: tendencias-saude-financeira v2.25 — critério 8 (reforço por palavras-chave)
+# spec: tendencias-saude-financeira v2.26 — critério 8 (reforço por palavras-chave)
 POINT_EVENT_KEYWORDS = [
     "plr",
     "bonus",
@@ -65,7 +66,7 @@ class TrendsError(Exception):
 
 def calculate_trends(user_id: int, month: object | None = None, currency: str = "BRL") -> dict:
     """
-    spec: tendencias-saude-financeira v2.25 — critérios 1, 3, 4, 5, 6, 7, 8, 9, 13,
+    spec: tendencias-saude-financeira v2.26 — critérios 1, 3, 4, 5, 6, 7, 8, 9, 13,
           22, 25, 26, 27, 28 e 29
     Núcleo local de cálculo de tendências: série mensal, Budget x Realizado,
     achados estruturados, eventos pontuais, assinaturas/serviços recorrentes e confiança.
@@ -82,6 +83,7 @@ def calculate_trends(user_id: int, month: object | None = None, currency: str = 
         point_events = detect_point_events(conn, user_id, normalized_month)
         acceleration = detect_installment_acceleration(conn, user_id, normalized_month)
         subscriptions = detect_recurring_subscriptions(conn, user_id, normalized_month)
+        subscription_details = detect_subscription_details(conn, user_id, normalized_month)
         cash_opportunity = detect_cash_opportunity(conn, user_id, normalized_month)
         limit_overruns = detect_recurring_limit_overruns(conn, user_id, normalized_month)
         findings = build_findings(
@@ -138,6 +140,7 @@ def calculate_trends(user_id: int, month: object | None = None, currency: str = 
         "eventos_pontuais": point_events,
         "antecipacao_parcelas": acceleration,
         "assinaturas_e_servicos": subscriptions,
+        "assinaturas_detalhadas": subscription_details,
         "oportunidade_caixa": cash_opportunity,
         "resumo_local": summary,
         "resumo_ia": None,
@@ -158,7 +161,7 @@ def normalize_month(month: object | None) -> str:
 
 def build_monthly_series(conn, user_id: int, month: str) -> dict[str, dict[str, int]]:
     """
-    spec: tendencias-saude-financeira v2.25 — critério 3
+    spec: tendencias-saude-financeira v2.26 — critério 3
     Constrói série mensal de receitas e despesas analíticas.
     Conta-corrente usa o mês da data; cartão usa invoice_month.
     Pagamentos de fatura são excluídos das despesas analíticas.
@@ -191,7 +194,7 @@ def build_monthly_series(conn, user_id: int, month: str) -> dict[str, dict[str, 
         (user_id, start_date, end_date),
     ).fetchall()
 
-    # spec: tendencias-saude-financeira v2.25 — critério 26
+    # spec: tendencias-saude-financeira v2.26 — critério 26
     # (lançamentos de cartão entram pela competência da fatura)
     card_rows = conn.execute(
         """
@@ -228,7 +231,7 @@ def build_comparison_base(
     confidence: str,
 ) -> dict[str, int]:
     """
-    spec: tendencias-saude-financeira v2.25 — critérios 6, 22 e 95/96
+    spec: tendencias-saude-financeira v2.26 — critérios 6, 22 e 95/96
     Comparação base: média móvel de 3 meses quando histórico suficiente;
     média disponível quando intermediário; mês anterior (ou zero) quando curto.
     """
@@ -260,7 +263,7 @@ def build_comparison_base(
 
 def build_budget_vs_actual(conn, user_id: int, month: str) -> list[dict]:
     """
-    spec: tendencias-saude-financeira v2.25 — critérios 4 e 5
+    spec: tendencias-saude-financeira v2.26 — critérios 4 e 5
     Reaproveita limites vigentes do mês e calcula consumo real por
     categoria/subcategoria.
     """
@@ -449,7 +452,7 @@ def detect_cash_opportunity(conn, user_id: int, month: str) -> dict | None:
 
 def detect_recurring_limit_overruns(conn, user_id: int, month: str) -> list[dict]:
     """
-    spec: tendencias-saude-financeira v2.25 — critério de limite recorrente
+    spec: tendencias-saude-financeira v2.26 — critério de limite recorrente
     Identifica limites de gastos ultrapassados nos 3 meses consecutivos
     anteriores ao mês consultado (incluindo-o). Para cada limite vigente,
     compara o realizado mensal da categoria/subcategoria com o limite.
@@ -506,7 +509,7 @@ def detect_recurring_limit_overruns(conn, user_id: int, month: str) -> list[dict
 
 def detect_point_events(conn, user_id: int, month: str) -> list[dict]:
     """
-    spec: tendencias-saude-financeira v2.25 — critérios 8, 9 e 13
+    spec: tendencias-saude-financeira v2.26 — critérios 8, 9 e 13
     Identifica receitas e despesas candidatas a eventos pontuais usando
     categorias/subcategorias existentes como sinal principal e palavras-chave
     de descrição/tags como reforço.
@@ -718,12 +721,12 @@ def keyword_match(description: str, tags: str) -> bool:
 
 def detect_installment_acceleration(conn, user_id: int, month: str) -> list[dict]:
     """
-    spec: tendencias-saude-financeira v2.25 — critério 13
+    spec: tendencias-saude-financeira v2.26 — critério 13
     Detecta antecipações de parcelas registradas no histórico operacional
     como "Lancamento movido para fatura yyyy-mm" e parcelas futuras
     concentradas diretamente na fatura do mês.
     """
-    # spec: tendencias-saude-financeira v2.25 — critérios 13 e 51
+    # spec: tendencias-saude-financeira v2.26 — critérios 13 e 51
     # Busca todos os logs de movimento da transação (sem filtrar pelo mês de
     # destino) para poder considerar apenas o log mais recente de cada parcela.
     # Isso evita contar movimentos intermediários quando o usuário move uma
@@ -763,7 +766,7 @@ def detect_installment_acceleration(conn, user_id: int, month: str) -> list[dict
         if existing is None:
             latest_by_transaction[transaction_id] = row
             continue
-        # spec: tendencias-saude-financeira v2.25 — critério 13
+        # spec: tendencias-saude-financeira v2.26 — critério 13
         # Desempate por id do log de operação para escolher o destino final
         # quando vários movimentos compartilharem o mesmo timestamp.
         current_key = (str(row["created_at"] or ""), int(row["id"] or 0))
@@ -856,7 +859,7 @@ def safe_parse_metadata(value: object) -> dict:
 
 def detect_recurring_subscriptions(conn, user_id: int, month: str) -> list[dict]:
     """
-    spec: tendencias-saude-financeira v2.25 — critério 29
+    spec: tendencias-saude-financeira v2.26 — critério 29
     Agrega despesas recorrentes mensais da categoria 'Assinaturas e Serviços'
     por subcategoria (conta-corrente e cartão), sinalizando o peso relativo
     no orçamento sem recomendar cancelamento.
@@ -939,6 +942,172 @@ def detect_recurring_subscriptions(conn, user_id: int, month: str) -> list[dict]
     )
 
 
+# spec: tendencias-saude-financeira v2.28 — critérios 29 e 55 a 60
+SUBSCRIPTION_SERVICE_ALIASES = (
+    ("icloud", ("icloud", "apple icloud", "apple storage"), "iCloud"),
+    ("google_drive", ("google drive", "google one", "drive google"), "Google Drive"),
+    ("office", ("microsoft 365", "office 365", "microsoft office", "office", "onedrive"), "Office"),
+    ("ai", ("chatgpt", "openai", "claude", "anthropic", "gemini", "perplexity", "copilot"), "Serviços de IA"),
+    ("celular", ("celular", "telefone", "tim", "vivo", "claro", "oi"), "Celular"),
+)
+
+
+def _subscription_normalized_text(value: object) -> str:
+    normalized = unicodedata.normalize("NFKD", str(value or ""))
+    without_marks = "".join(char for char in normalized if not unicodedata.combining(char))
+    return re.sub(r"[^a-z0-9]+", " ", without_marks.lower()).strip()
+
+
+def identify_subscription_service(description: object) -> tuple[str, str, str]:
+    """Return a conservative service key, label and confidence."""
+    raw_description = str(description or "").strip()
+    normalized = _subscription_normalized_text(raw_description)
+    for key, aliases, label in SUBSCRIPTION_SERVICE_ALIASES:
+        if any(alias in normalized for alias in aliases):
+            return key, label, "alta"
+    if normalized:
+        label = raw_description[:64].strip()
+        return normalized, label or "Cobrança recorrente", "intermediaria"
+    return "unknown", "Cobrança recorrente não identificada", "baixa"
+
+
+def detect_subscription_details(conn, user_id: int, month: str) -> dict:
+    """
+    spec: tendencias-saude-financeira v2.28 — critérios 55 a 60
+    Detalha somente despesas recorrentes já classificadas na categoria de
+    assinaturas. O nome do serviço só é promovido quando a descrição contém
+    um identificador seguro; não há inferência externa nem classificação nova.
+    """
+    future_month = shift_month(month, 12)
+    start, end = month_bounds(month)
+    future_end = month_end_date(future_month)
+    rows = [
+        *conn.execute(
+            """
+            SELECT
+                transactions.id,
+                transactions.description,
+                transactions.amount_cents,
+                COALESCE(NULLIF(transactions.amount_brl_cents, 0), transactions.amount_cents) AS amount_brl_cents,
+                transactions.date AS occurrence_date,
+                transactions.series_id,
+                transactions.recurrence_frequency,
+                checking_accounts.name AS origin_name,
+                checking_accounts.currency AS origin_currency,
+                categories.name AS category_name,
+                subcategories.name AS subcategory_name,
+                'conta' AS origin_type,
+                substr(transactions.date, 1, 7) AS competence_month
+            FROM transactions
+            JOIN checking_accounts
+                ON checking_accounts.id = transactions.account_id
+                AND checking_accounts.user_id = transactions.user_id
+            JOIN categories
+                ON categories.id = transactions.category_id
+                AND categories.user_id = transactions.user_id
+                AND categories.group_type = 'expense'
+            LEFT JOIN subcategories
+                ON subcategories.id = transactions.subcategory_id
+                AND subcategories.user_id = transactions.user_id
+            WHERE transactions.user_id = ?
+                AND transactions.archived_at IS NULL
+                AND transactions.date BETWEEN ? AND ?
+                AND transactions.type = 'expense'
+                AND categories.name = ?
+                AND transactions.series_kind = 'recurring'
+                AND (transactions.recurrence_frequency IS NULL OR transactions.recurrence_frequency = 'monthly')
+            """,
+            (user_id, start, future_end, SUBSCRIPTIONS_CATEGORY),
+        ).fetchall(),
+        *conn.execute(
+            """
+            SELECT
+                credit_card_transactions.id,
+                credit_card_transactions.description,
+                credit_card_transactions.amount_cents,
+                COALESCE(NULLIF(credit_card_transactions.amount_brl_cents, 0), credit_card_transactions.amount_cents) AS amount_brl_cents,
+                credit_card_transactions.date AS occurrence_date,
+                credit_card_transactions.series_id,
+                credit_card_transactions.recurrence_frequency,
+                credit_cards.name AS origin_name,
+                credit_cards.currency AS origin_currency,
+                categories.name AS category_name,
+                subcategories.name AS subcategory_name,
+                'cartao' AS origin_type,
+                credit_card_transactions.invoice_month AS competence_month
+            FROM credit_card_transactions
+            JOIN credit_cards
+                ON credit_cards.id = credit_card_transactions.credit_card_id
+                AND credit_cards.user_id = credit_card_transactions.user_id
+            JOIN categories
+                ON categories.id = credit_card_transactions.category_id
+                AND categories.user_id = credit_card_transactions.user_id
+                AND categories.group_type = 'expense'
+            LEFT JOIN subcategories
+                ON subcategories.id = credit_card_transactions.subcategory_id
+                AND subcategories.user_id = credit_card_transactions.user_id
+            WHERE credit_card_transactions.user_id = ?
+                AND credit_card_transactions.archived_at IS NULL
+                AND credit_card_transactions.invoice_month BETWEEN ? AND ?
+                AND credit_card_transactions.type = 'expense'
+                AND categories.name = ?
+                AND credit_card_transactions.series_kind = 'recurring'
+                AND (credit_card_transactions.recurrence_frequency IS NULL OR credit_card_transactions.recurrence_frequency = 'monthly')
+            """,
+            (user_id, month, future_month, SUBSCRIPTIONS_CATEGORY),
+        ).fetchall(),
+    ]
+
+    grouped: dict[str, dict] = {}
+    for row in rows:
+        if str(row["competence_month"] or "") < month:
+            continue
+        service_key, service_label, confidence = identify_subscription_service(row["description"])
+        item = grouped.setdefault(service_key, {
+            "servico": service_label,
+            "valor_mensal_cents": 0,
+            "periodicidade": "mensal",
+            "periodicidade_label": "Mensal",
+            "proximo_lancamento": None,
+            "origens": [],
+            "categoria": row["category_name"] or SUBSCRIPTIONS_CATEGORY,
+            "subcategoria": row["subcategory_name"] or "Geral",
+            "confianca": confidence,
+            "confianca_label": {"alta": "Alta", "intermediaria": "Intermediária", "baixa": "Baixa"}[confidence],
+            "_future_dates": [],
+        })
+        if str(row["competence_month"] or "") == month:
+            item["valor_mensal_cents"] += int(row["amount_brl_cents"] or row["amount_cents"] or 0)
+            origin = {
+                "tipo": row["origin_type"],
+                "nome": row["origin_name"] or "Origem não informada",
+                "moeda": row["origin_currency"] or "BRL",
+            }
+            if origin not in item["origens"]:
+                item["origens"].append(origin)
+        elif str(row["competence_month"] or "") > month:
+            item["_future_dates"].append(str(row["occurrence_date"] or "")[:10])
+        if confidence == "alta":
+            item["confianca"] = "alta"
+            item["confianca_label"] = "Alta"
+
+    items = []
+    for item in grouped.values():
+        if item["valor_mensal_cents"] <= 0:
+            continue
+        future_dates = sorted(value for value in item.pop("_future_dates") if value)
+        item["proximo_lancamento"] = future_dates[0] if future_dates else None
+        items.append(item)
+    items.sort(key=lambda item: (-item["valor_mensal_cents"], item["servico"]))
+    total = sum(item["valor_mensal_cents"] for item in items)
+    return {
+        "mes": month,
+        "total_mensal_cents": total,
+        "estimativa_anual_cents": total * 12,
+        "itens": items,
+    }
+
+
 def build_findings(
     month: str,
     month_summary: dict[str, int],
@@ -953,8 +1122,8 @@ def build_findings(
     confidence: str,
 ) -> list[dict]:
     """
-    spec: tendencias-saude-financeira v2.25 — critérios 6, 7, 13, 22 e 29
-    spec: tendencias-saude-financeira v2.25 — critério de limite recorrente
+    spec: tendencias-saude-financeira v2.26 — critérios 6, 7, 13, 22 e 29
+    spec: tendencias-saude-financeira v2.26 — critério de limite recorrente
     Lista achados estruturados: variação de receita/despesa, limites excedidos,
     limites recorrentemente ultrapassados, eventos pontuais e assinaturas/serviços recorrentes.
     """
@@ -1043,7 +1212,7 @@ def build_findings(
                 "referencia": "limite_mensal",
             })
 
-    # spec: tendencias-saude-financeira v2.25 — critério de limite recorrente
+    # spec: tendencias-saude-financeira v2.26 — critério de limite recorrente
     for overrun in limit_overruns:
         label = overrun["subcategory_name"] or overrun["category_name"]
         months_text = ", ".join(
@@ -1118,7 +1287,7 @@ def build_findings(
             "quantidade": item["count"],
         })
 
-    # spec: tendencias-saude-financeira v2.25 — critério 29
+    # spec: tendencias-saude-financeira v2.26 — critério 29
     for item in subscriptions:
         label = item["subcategory_name"] or "Assinaturas e Serviços"
         findings.append({
@@ -1134,7 +1303,7 @@ def build_findings(
         })
 
     if cash_opportunity:
-        # spec: tendencias-saude-financeira v2.25 — critério 54
+        # spec: tendencias-saude-financeira v2.26 — critério 54
         findings.append({
             "tipo": "oportunidade_caixa",
             "severidade": "info",
@@ -1270,7 +1439,7 @@ def build_local_summary(
 
 def determine_confidence(previous_months: list[str]) -> str:
     """
-    spec: tendencias-saude-financeira v2.25 — critérios 94, 95 e 96
+    spec: tendencias-saude-financeira v2.26 — critérios 94, 95 e 96
     """
     count = len(previous_months)
     if count < 3:
@@ -1282,7 +1451,7 @@ def determine_confidence(previous_months: list[str]) -> str:
 
 def detect_multiple_currencies(conn, user_id: int, month: str) -> str | None:
     """
-    spec: tendencias-saude-financeira v2.25 — critério 27
+    spec: tendencias-saude-financeira v2.26 — critério 27
     Detecta se há dados em mais de uma moeda e indica a base usada.
     """
     account_currencies = {

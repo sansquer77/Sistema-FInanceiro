@@ -2,12 +2,13 @@
 tipo: spec
 area: frontend
 status: implementado
-versao: 4.32
-atualizado: 2026-09-04
+versao: 4.80
+atualizado: 2026-11-26
 relacionados:
   - "[[adr/0002-modularizacao-frontend]]"
   - "[[arquitetura]]"
   - "[[../qualidade-codigo]]"
+  - "[[../design/design-system]]"
 tags: [spec, "area/frontend", "status/implementado"]
 aliases: ["Modularização Frontend", "ES Modules"]
 ---
@@ -15,7 +16,7 @@ aliases: ["Modularização Frontend", "ES Modules"]
 # Modularização do Frontend
 
 > [!info] Status
-> **implementado** · área: `frontend` · atualizado em 2026-09-04 · relacionados: [[adr/0002-modularizacao-frontend]], [[arquitetura]], [[../qualidade-codigo]]
+> **implementado** · versão: `4.80` · área: `frontend` · atualizado em 2026-11-26 · relacionados: [[adr/0002-modularizacao-frontend]], [[arquitetura]], [[../qualidade-codigo]], [[../design/design-system]]
 
 ## Problema
 
@@ -42,6 +43,7 @@ Mantenedores e agentes de IA em IDEs que precisam evoluir a interface local com 
 | `dom-utils.js` | Helpers de formulário, mensagens e empty state. |
 | `chart-adapter.js` | Ciclo de vida, tokens, movimento reduzido e fallback dos gráficos ApexCharts locais. |
 | `notification-flyout.js` | Diálogo global acessível de alertas do Cockpit, com abas, ações delegadas, persistência de leitura injetada e restauração de foco. |
+| `subscriptions-flyover.js` | Flyover analítico de assinaturas recorrentes; renderiza somente dados calculados no backend, sem formulário ou regra financeira local. |
 | `transaction-kind.js` | Predicados de tipo de lançamento. |
 | `labels.js` | Labels de domínio usados pela interface. |
 | `month-picker.js` | Popover reutilizável de seleção de mês. |
@@ -53,12 +55,19 @@ Mantenedores e agentes de IA em IDEs que precisam evoluir a interface local com 
 | `density-utils.js` | Preferência visual local de densidade e aplicação de `data-density` no documento. |
 | `overlay-utils.js` | Semântica, foco e teclado compartilhados por drawers e overlays persistentes. |
 | `data-ux.js` | Ordenação local, contagem de linhas e chips removíveis para tabelas e filtros. |
+| `portfolio-chart.js` | Renderização e ciclo de vida da evolução compacta de rentabilidade do Portfólio, incluindo as séries por moeda e os benchmarks CDI/IPCA. |
+| `portfolio-grouping.js` | Identidade estável de agrupamentos visuais de posições, sem cálculo de consolidação. |
+| `portfolio-preview.js` | Coordenação das prévias no servidor e descarte de respostas obsoletas antes da confirmação. |
+| `portfolio-form.js` | Normalização dos payloads de formulários e ações de posição no Portfólio. |
+| `portfolio-events.js` | Consulta, cache de sessão e apresentação sob demanda de eventos históricos do Portfólio. |
 | `virtual-list.js` | Janela visível com overscan para coleções extensas de altura fixa; usado em Lançamentos, Relatórios, Portfólio, Faturas e Histórico de Operações. |
 | `asset-autocomplete.js` | Sugestões de ativos existentes por `datalist`, preenchimento de metadados e preservação da digitação livre. |
 | `instructions-content.js` | Conteúdo estático, offline e versionado da central de ajuda. |
 | `bank-logos.js` | Catálogo compartilhado de logos de instituições financeiras com normalização de nomes e fallback visual. |
 | `input-mask.js` | Adaptador local sobre IMask para campos monetários e de data, preservando parsers e formato brasileiro enviado ao backend. |
 | `command-palette.js` | Command Palette nativa em ES Modules: comandos de navegação, preferências e busca, sem regras de domínio e sem consulta à rede. |
+| `webllm-client.js` | Cliente de inferência local WebLLM: detecção de capacidade, preparo/remoção do modelo e troca de mensagens com o worker. |
+| `webllm-worker.js` | Worker dedicado ao runtime WebLLM; executa o modelo localmente e reporta progresso/erros ao cliente. |
 
 ## Views funcionais
 
@@ -74,7 +83,7 @@ Mantenedores e agentes de IA em IDEs que precisam evoluir a interface local com 
 | `imports-view.js` | Upload, download de modelo e resultado da importação. |
 | `cockpit-view.js` | Resumo, saldos, planejamento, dívidas, portfólio e alertas. |
 | `financial-health-view.js` | Aba Saúde Financeira do Cockpit: score/gauge, pilares, Paz Financeira e recomendações. |
-| `trends-view.js` | Aba Tendências do Cockpit: gráfico de evolução mensal, Budget x Realizado e achados. |
+| `trends-view.js` | Aba Tendências do Cockpit: gráfico de evolução mensal, Budget x Realizado, achados e subaba contextual de Assinaturas. |
 | `consultor-view.js` | Aba Consultor/Calendário do Cockpit: vencimentos, atrasos e plano próximo. |
 | `accounts-view.js` | Contas: cadastro, edição, arquivamento e restauração. |
 | `cards-view.js` | Cartões: cadastro, faturas, busca/filtro da fatura, pagamento e conciliação. |
@@ -99,6 +108,7 @@ Mantenedores e agentes de IA em IDEs que precisam evoluir a interface local com 
 | `transactions-view.js` | Fachada compatível de Lançamentos; compõe lista, gráfico, formulário base/investimento e carregador. |
 | `operation-history-view.js` | Histórico de Operações: filtros, busca, agrupamentos e paginação incremental. |
 | `simulations-view.js` | Efeito Borboleta: formulário de cenário hipotético e projeções retornadas pelo backend. |
+| `loans-view.js` | Cadastro recolhido sob demanda, contratos, pagamentos vinculados, dívidas rotativas e alimentação dos estudos do Efeito Borboleta; sem regra financeira no navegador. |
 | `instructions-view.js` | Central de ajuda: busca, grupos, tópicos expansíveis e navegação contextual. |
 
 Views estáticas simples, como **Sobre**, podem permanecer declaradas no HTML e roteadas por `app.js` quando não possuem estado próprio, API ou lógica funcional dedicada.
@@ -145,7 +155,18 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - As subtabs do Cockpit devem permitir navegação por teclado com setas esquerda/direita e teclas Home/End, movendo foco e seleção em conjunto.
 - Cockpit, Portfólio, Relatórios, Consultor e Preferências devem compartilhar o mesmo controlador nativo de abas para clique, setas, Home/End, `aria-selected`, `tabIndex` e transição progressiva.
 - Carregamentos assíncronos localizados devem expor `aria-busy`, preservar conteúdo útil sempre que possível e ignorar respostas obsoletas quando mês, filtro ou aba mudar antes da conclusão.
-- O Cockpit deve priorizar leitura executiva: alertas visíveis aparecem antes dos quatro KPIs; Saldos e Portfólio permanecem expandidos; Planejamento, Dívidas e gráficos de maiores receitas/despesas usam disclosure nativo recolhível com preferência local persistida.
+- O Cockpit deve priorizar leitura executiva: alertas visíveis aparecem antes dos quatro KPIs; Saldos e Portfólio permanecem expandidos; Orçamento do mês, Dívidas e gráficos de maiores receitas/despesas usam disclosure nativo recolhível com preferência local persistida.
+- A Situação do Cockpit deve exibir uma versão compacta do score de Saúde Financeira para o mês selecionado, reutilizando a mesma resposta e classificação da aba Saúde, com link para o diagnóstico completo.
+- A Situação do Cockpit deve exibir uma versão compacta de Evolução mensal usando a mesma série mensal de Tendências, sem recalcular valores financeiros no navegador; o gráfico completo permanece na aba Tendências.
+- O painel Orçamento do mês deve usar limites cadastrados e realizado do mês (`orcamento_realizado`), com barras compactas e acesso à análise detalhada de Tendências; compromissos recorrentes não devem ser apresentados como limites.
+- Saldos no resumo devem usar uma única coluna de valor conciliado por conta ou cartão; valores projetados permanecem nas telas detalhadas de contas e faturas.
+- Notificações devem ocupar visualmente um único sino no cabeçalho; o flyout continua separando alertas críticos e informativos, preservando contagens e prioridade sem duplicar indicadores no shell.
+- O resumo de Orçamento deve oferecer a ação “Ver Limites” alinhada ao título, abrindo a tela de Limites já na competência selecionada.
+- Saldos por moeda e Portfólio por tipo devem ocupar colunas paralelas quando houver largura útil; abaixo de `860px` devem voltar a uma coluna para preservar leitura e evitar overflow.
+- O flyout global de notificações deve ficar ancorado no topo da viewport, com área interna de altura estável e abas sem reposicionamento vertical ao trocar a categoria.
+- O resumo do Cockpit deve usar um ritmo vertical único entre suas faixas, sem margens independentes que criem intervalos inconsistentes.
+- Em desktop amplo, acima de `1280px` de largura CSS, Saldos por moeda, Portfólio por tipo e Dívidas devem compartilhar uma faixa de três colunas; até `1280px`, Dívidas ocupa a faixa inteira abaixo das duas primeiras; em viewport estreito, os três empilham.
+- Os gráficos executivos finais devem iniciar após a altura do maior card da faixa anterior e compartilhar altura visual entre si quando estiverem lado a lado.
 - Enquanto o Cockpit estiver visível, título do módulo e barra de abas/mês permanecem sticky, sem ocultar conteúdo ou bloquear navegação em telas intermediárias e móveis.
 - As duas superfícies sticky do Cockpit devem ser totalmente opacas com `--bg`, contíguas e separadas do conteúdo por linha sólida; conteúdo rolado nunca pode permanecer visível ou misturado por transparência/desfoque atrás delas.
 - Formulários devem expor uma hierarquia previsível: ação primária primeiro, ações secundárias com menor peso e ações destrutivas visualmente separadas no extremo oposto do rodapé.
@@ -170,6 +191,18 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - Tabelas de dados oferecem ordenação local por coluna, primeira coluna sticky, contagem de linhas e filtros ativos removíveis quando os controles pertencem a `.filter-toolbar`.
 - Formulários extensos marcados como progressivos agrupam campos opcionais e exibem, somente após interação, um resumo expansível dos valores visíveis e habilitados antes das ações; valores padrão de campos condicionais ocultos não entram no resumo. Em lançamentos à vista o resumo inicia recolhido; ao alternar para parcelamento ou recorrência ele abre automaticamente.
 - Textos de interface usam português brasileiro acentuado e consistente.
+- O shell visual mantém uma hierarquia premium: identidade no topo da sidebar, navegação principal no centro, utilidades do usuário separadas na zona inferior e alertas reduzidos a indicadores secundários.
+- O cabeçalho global usa título de tela expressivo, eyebrow discreto e ações compactas; o shell não cria uma moldura visual de igual peso para cada controle.
+- A camada de conteúdo autenticada usa canvas neutro, painéis principais elevados de forma discreta e superfícies internas graduadas; linhas e sombras não devem competir com os dados.
+- Cards, listas, formulários, toolbars e estados compartilhados devem reutilizar os tokens `--content-*`, mantendo bordas mais fortes somente onde ajudam na leitura ou no foco.
+- Títulos de seção devem carregar o peso visual do agrupamento; labels, metadados e textos auxiliares devem usar peso e contraste secundários sem reduzir legibilidade.
+- Os destaques cromáticos permanecem únicos por contexto: azul para ação/seleção e cores semânticas apenas para receitas, despesas, saldo, saúde financeira e alertas.
+- A sidebar deve separar no DOM as zonas `.sidebar-brand`, `.app-nav-main` e `.app-nav-utility`, preservando os mesmos botões, `data-view`, títulos e contratos de navegação.
+- A navegação desktop não deve exibir uma scrollbar própria; em telas curtas, reduz gaps e padding e mantém os itens acionáveis, enquanto grupos continuam recolhíveis.
+- Todo item de menu recolhido mantém `title` para tooltip nativo, foco visível por teclado e uma indicação ativa identificável sem depender do rótulo textual.
+- O frontend reconhece a largura útil da janela por `matchMedia` e aplica modo desktop compacto até `1180px`, sem sobrescrever permanentemente a preferência manual da sidebar.
+- No desktop compacto, a grade usa sidebar de ícones, cabeçalho flexível, resumo em duas colunas e grids de conteúdo sem overflow horizontal; em larguras menores os layouts existentes empilham progressivamente.
+- A evolução do shell pode alterar HTML/CSS estrutural sem alterar rotas, regras de domínio, contratos de view, chamadas de API ou semântica de acessibilidade.
 
 ## Plano de implementação
 
@@ -196,6 +229,20 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - [x] Enriquecer tabelas, filtros e paginação incremental.
 - [x] Adicionar progressão e resumo aos formulários extensos.
 - [x] Revisar microcopy do Histórico de Operações.
+- [x] Criar tokens de shell para superfícies, bordas, hover e estado ativo nos temas claro e escuro.
+- [x] Refinar sidebar, cabeçalho e tipografia sem alterar navegação, dados ou regras financeiras.
+- [x] Separar visualmente o grupo Usuário, transformar alertas de menu em indicadores secundários e preservar o modo recolhido.
+- [x] Validar a camada visual em desktop, viewport estreito, tema claro e tema escuro.
+- [x] Criar tokens de camada de conteúdo para canvas, superfícies graduadas, bordas, elevação e raios nos temas claro e escuro.
+- [x] Aplicar a hierarquia de superfícies a painéis, formulários, toolbars, cards, listas e estados sem alterar seus contratos funcionais.
+- [x] Reduzir linhas e sombras decorativas, reforçando títulos de seção e suavizando textos auxiliares.
+- [x] Validar a camada de conteúdo em desktop, viewport estreito, tema claro e tema escuro.
+- [x] Separar a sidebar em zonas explícitas de identidade, navegação principal e utilidades sem alterar os seletores funcionais dos itens.
+- [x] Remover a scrollbar própria do menu desktop, aplicar compactação para telas curtas e preservar a distribuição inferior das utilidades.
+- [x] Reforçar tooltips nativos, foco visível, chevrons neutros e marcador ativo no modo recolhido.
+- [x] Reconhecer a largura útil até `1180px` e alternar a sidebar para modo compacto sem perder a preferência manual fora da faixa.
+- [x] Ajustar cabeçalho, resumo, formulários e grids para janelas de referência `1280×800` e `1024×768`.
+- [x] Validar foco, navegação, ausência de overflow horizontal e comportamento claro/escuro no desktop compacto.
 
 ## API e dados
 
@@ -210,6 +257,21 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - Dado um mantenedor buscando formatação monetária ou de datas, quando procura, encontra em `money-utils.js` e `date-utils.js`.
 - Dado um mantenedor buscando qualquer área funcional, quando procura, encontra no arquivo de view correspondente.
 - Dado o usuário autenticado, quando alterna `Claro` ou `Escuro` em Preferências, o `data-theme` do documento muda imediatamente e persiste após reload.
+- Dado o usuário autenticado, quando visualiza a sidebar expandida, então identidade, navegação principal e utilidades do usuário possuem hierarquia visual distinta sem remover nenhum módulo.
+- Dado um item de menu com alerta, quando ele não é a rota ativa, então o alerta aparece como indicador secundário e não substitui a superfície neutra da navegação.
+- Dado o usuário autenticado, quando visualiza o cabeçalho, então o título da tela possui maior peso visual que o eyebrow e que as ações de busca/comandos, mantendo todos os acionadores acessíveis.
+- Dado o tema claro ou escuro, quando o shell é renderizado, então sidebar, cabeçalho e superfícies usam tokens de shell consistentes, bordas de baixa ênfase e não introduzem sombras decorativas permanentes.
+- Dado o usuário autenticado, quando uma tela de conteúdo é renderizada, então o canvas, os painéis principais e as superfícies internas formam três níveis perceptíveis sem depender de uma borda em cada elemento.
+- Dado um painel com cards, listas, formulários ou estados, quando o usuário interage, então hover, foco e agrupamento usam os tokens `--content-*` e preservam o destaque cromático da ação ou da semântica financeira.
+- Dado o usuário lendo uma tela, quando compara títulos, labels e textos auxiliares, então a hierarquia tipográfica identifica o agrupamento antes dos metadados sem perder contraste acessível.
+- Dado o tema claro ou escuro, quando o conteúdo é renderizado, então sombras e linhas permanecem discretas, não há contornos decorativos repetidos e as cores semânticas continuam restritas aos significados definidos no design system.
+- Dado o usuário autenticado, quando visualiza a sidebar expandida, então identidade, navegação principal e utilidades aparecem em três zonas distintas, com a zona de utilidades separada na parte inferior.
+- Dado uma viewport desktop, quando a sidebar é exibida, então o menu não apresenta scrollbar própria e os grupos mantêm seus controles acessíveis.
+- Dado uma viewport desktop curta, quando a sidebar é exibida, então gaps e padding são compactados antes de introduzir rolagem no menu.
+- Dado a sidebar recolhida, quando o usuário navega por mouse ou teclado, então cada item mantém tooltip por `title`, foco visível e estado ativo identificado pelo marcador lateral.
+- Dado uma janela entre `861px` e `1180px` de largura CSS, quando o app inicia ou a janela muda de faixa, então a sidebar entra em modo compacto sem perder o controle de expansão e sem gravar uma preferência automática como escolha manual.
+- Dado o app em `1280×800` ou `1024×768`, quando o usuário acessa Cockpit, Contas, Lançamentos ou Preferências, então cabeçalho, grids e formulários permanecem legíveis, sem overflow horizontal e sem scrollbar própria da sidebar.
+- Dado o usuário expandindo manualmente a sidebar no modo compacto, quando a janela permanece na mesma faixa, então a escolha continua disponível; ao sair da faixa compacta, a preferência persistida volta a ser aplicada.
 - Dado o tema claro ou escuro ativo, quando navega por Cockpit, Contas, Cartões, Lançamentos, Portfólio, Limites, Relatórios, Categorias, Importação e Preferências, os módulos abrem sem erro de console e mantêm contraste legível.
 - Dado viewport mobile, quando abre Preferências, o controle de tema ocupa a largura disponível sem overflow horizontal.
 - Dado uma decisão de edição/exclusão em cascata ou encerramento de posição, quando a interface solicita confirmação, os botões exibem ações explícitas e `Voltar` aborta a operação.
@@ -221,7 +283,7 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - Dado o boot ou uma troca de mês do Cockpit, quando os dados auxiliares são atualizados, então somente a competência necessária de contas/cartões é carregada e nenhum endpoint de pagamentos ou histórico integral é percorrido.
 - Dado um termo com ao menos dois caracteres na Busca Global, quando o usuário digita, então lançamentos de contas e cartões de qualquer competência são consultados sob demanda, limitados e pagináveis, sem carregar históricos completos no estado global; respostas de termos anteriores são descartadas.
 - Dado o usuário alternando o mês de Relatórios, quando a resposta anterior chega depois, então ela é descartada e o estado mantém somente o recorte da competência atual.
-- Dado o usuário abrindo o Portfólio, quando a tela carrega, então a aba **Posição** renderiza primeiro; **Análise**, **Eventos**, **Histórico** e rentabilidade detalhada são renderizados/carregados sob demanda no primeiro acesso.
+- Dado o usuário abrindo o Portfólio, quando a tela carrega, então a aba **Posição** renderiza primeiro; a evolução compacta de rentabilidade é carregada junto do resumo, enquanto **Análise**, **Eventos** e **Histórico** continuam sob demanda no primeiro acesso.
 - Dado o usuário alterando o agrupamento ou colapsando/expandindo grupos no Portfólio, quando a tela já tem dados carregados, então apenas a lista de posições é renderizada novamente.
 - Dado a interface carregando scripts de terceiros não essenciais, quando o HTML é parseado, então esses scripts não bloqueiam a inicialização do app (`async`/`defer` quando aplicável).
 - Dado uma área estrutural de layout como o dashboard principal, quando o menu lateral alterna estado, então a UI não anima propriedades caras como `grid-template-columns`.
@@ -240,6 +302,18 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - Dado foco em qualquer conjunto analítico de abas do Cockpit, Portfólio, Relatórios, Consultor ou Preferências, quando o usuário navega por teclado, então todos seguem o mesmo comportamento roving e respeitam redução de movimento.
 - Dado uma consulta assíncrona de Tags, Tendências, Saúde Financeira ou Portfólio, quando uma seleção posterior torna a resposta anterior obsoleta, então o resultado antigo não substitui a visão atual e o estado `aria-busy` termina de forma coerente.
 - Dado o Cockpit na aba Situação, quando existem alertas de versão, limites ou vencimentos, então eles aparecem antes dos KPIs; quando não existem, o contêiner de alertas não ocupa espaço.
+- Dado o Cockpit na aba Situação, quando o score de Saúde Financeira está disponível, então a situação compacta mostra pontuação, classificação e link para a aba Saúde, usando o mesmo mês selecionado.
+- Dado o Cockpit na aba Situação, quando há dados de Tendências, então Evolução mensal mostra no máximo seis meses com movimento, uma legenda acessível e o mesmo insight determinístico da análise completa.
+- Dado o Cockpit na aba Situação, quando existem limites cadastrados, então Orçamento do mês compara realizado e limite, prioriza as categorias mais pressionadas e não apresenta compromissos recorrentes como orçamento.
+- Dado o resumo de saldos, então contas e cartões compartilham uma única coluna “Saldo conciliado”, sem repetir ao lado o saldo projetado.
+- Dado o cabeçalho do Cockpit, então existe um único sino visível; ao abri-lo, o usuário ainda consegue distinguir alertas críticos de informativos no flyout.
+- Dado o painel Orçamento do mês, quando o usuário aciona “Ver Limites”, então a tela de Limites abre no mesmo mês do Cockpit.
+- Dado o Cockpit em desktop com largura útil suficiente, então Saldos por moeda e Portfólio por tipo aparecem em colunas paralelas; em viewport estreito, eles se empilham.
+- Dado que o flyout de notificações está aberto, então ele permanece no topo ao alternar entre as categorias e suas abas exibem contagens, foco visível e navegação por teclado.
+- Dado o resumo do Cockpit, então as faixas de conteúdo mantêm espaçamento vertical uniforme, independentemente da altura interna dos cards.
+- Dado o usuário comparando os cards do Cockpit, então Saúde financeira, Evolução mensal, Orçamento, Saldos, Portfólio, Dívidas e gráficos usam o mesmo padrão de eyebrow, título, ação alinhada e chevron neutro quando recolhíveis.
+- Dado um informativo com ações alternativas, quando o flyout é renderizado, então apresenta os botões de ação agrupados, preserva foco/teclado e fecha somente após a ação escolhida concluir a navegação.
+- Dado um desktop amplo acima de `1280px`, então Saldos, Portfólio e Dívidas ocupam três colunas; em desktop compacto, Dívidas ocupa a largura total da segunda faixa; os gráficos finais começam depois do card mais alto e têm altura alinhada.
 - Dado Planejamento, Dívidas ou os gráficos executivos, quando o usuário recolhe ou expande uma seção, então o estado persiste localmente após recarregar a página e o conteúdo financeiro não é recalculado por essa preferência visual.
 - Dado o usuário rolando o Cockpit, quando o título e os controles alcançam o topo, então permanecem visíveis; em viewport de até 860px o offset é reduzido para preservar área útil.
 - Dado conteúdo passando sob o cabeçalho sticky do Cockpit, quando o usuário continua a rolagem, então nenhuma linha, card ou texto fica visível através do cabeçalho ou da barra de abas.
@@ -265,15 +339,79 @@ export function createXxxView({ state, elements, services, formatters, actions }
 - Dado um formulário extenso, quando campos opcionais existem, então ficam em seção progressiva e um resumo dos valores preenchidos aparece antes de salvar.
 - Dado um formulário novo ainda sem interação ou um campo condicional oculto/desabilitado, quando o resumo é calculado, então ele permanece vazio ou ignora esse campo, mesmo que o controle tenha valor padrão.
 - Dado um lançamento simples à vista, quando o usuário preenche o formulário, então o resumo fica disponível recolhido; ao mudar a repetição para parcelada ou recorrente, ele se expande automaticamente.
+- Dado o usuário alternando entre Lançamentos de Contas e Lançamentos de Cartões, quando as telas são renderizadas, então cabeçalhos, formulários, resumos, toolbars e linhas compartilham hierarquia tipográfica, espaçamento e superfícies equivalentes, preservando os dados e controles próprios de cada módulo.
+- Dado o usuário visualizando uma listagem de lançamentos, quando aciona `Novo lançamento` ou `Editar lançamento`, então o formulário completo abre em flyover lateral e a listagem permanece disponível no módulo ao fundo.
+- Dado o flyover de lançamentos aberto, quando o usuário usa Escape, o overlay, o botão de fechar ou `Cancelar`, então o flyover fecha, o foco retorna ao acionador e nenhum lançamento é alterado.
+- Dado um formulário de lançamento aberto, quando um lançamento é salvo com sucesso, então o flyover fecha após a confirmação e a listagem é atualizada pelo fluxo existente.
+- Dado o flyover em uma largura estreita, quando campos condicionais, mensagens e validações aparecem, então campos relacionados empilham por largura do painel, avisos ocupam a linha completa e mensagens vazias não criam espaço reservado.
+- Dado um módulo de lançamentos com um contexto selecionável, quando o usuário troca a conta ou o cartão fora do flyover, então o módulo recarrega o contexto consultado sem abrir o formulário.
+- Dado um flyover de lançamento aberto em um desktop compacto, quando o viewport permite, então o painel usa até `760px` de largura e preserva a resposta por container dos campos internos.
+- Dado o usuário acionando uma notificação de classificação, quando Relatórios é aberto, então a aba de revisão lista lançamentos sem categoria de contas e cartões na competência informada, independentemente da conciliação.
+- Dado o usuário abrindo a aba Posição do Portfólio, quando há dados mensais, então a view carrega sob demanda uma única evolução compacta em percentual com séries da carteira por moeda, CDI e IPCA; se não houver pontos válidos, mantém estado neutro e desmonta o gráfico ao sair sem afetar os painéis analíticos.
+- Dado o usuário alternando entre as abas do Portfólio, quando uma aba é exibida, então seus cabeçalhos, descrições, cards, tabelas, estados vazios e ações usam a mesma hierarquia visual e não introduzem rolagem horizontal desnecessária em desktop compacto.
+- Dado a aba Análise renderizando agrupamentos de tamanhos diferentes, quando a grade é exibida, então os painéis começam no mesmo eixo e não usam o estiramento automático de uma coluna para preencher a altura de outra.
+- Dado a aba Histórico com resgates e posições encerradas, quando as seções são renderizadas, então cada tabela tem subtítulo contextual e os dados permanecem no mesmo contrato de apresentação existente.
+- Dado a aba Eventos com valor unitário e estimativa bruta disponível, quando as linhas são renderizadas, então a tabela mostra a coluna de estimativa antes da fonte e o rodapé explica que o valor não é líquido nem garantido.
+- Dado a aba Eventos com estimativa bruta disponível, quando os valores são renderizados, então a estimativa usa duas casas decimais e o valor por cota/ação preserva até seis casas quando informado pelo provedor.
+- Dado qualquer conjunto principal de abas do app, quando renderizado em tema claro ou escuro, então a faixa usa superfície leve compartilhada, itens sem contorno individual, estado ativo por contraste/indicador discreto e foco visível, preservando `aria-selected`, `tabIndex` e navegação por teclado.
+- Dado qualquer flyover, drawer ou diálogo do app, quando renderizado em tema claro ou escuro, então sua superfície raiz usa o token de conteúdo correspondente ao tema, sem introduzir uma tonalidade lilás/azulada independente do restante da interface.
+- Dado o quadro Saldos por moeda em desktop compacto, quando os totais e saldos são alinhados à direita, então existe respiro lateral uniforme e separação adicional entre a coluna numérica e a moldura, sem alterar valores nem criar rolagem horizontal.
+- Dado o usuário na aba Tendências, quando a visão geral é renderizada, então Evolução, Orçamento e Achados formam os três módulos visuais principais; métricas ficam integradas à evolução, achados não usam cards repetidos e notas de confiança permanecem contextuais.
+- Dado que Tendências possui eventos pontuais ou limites recorrentes, quando os achados são renderizados, então cada natureza usa um agrupamento único com bullets; a orientação de revisão de limite fica dentro do agrupamento de limites para qualquer categoria.
+- Dado que o usuário abre Tendências > Assinaturas, quando a visão resumida e o flyover são renderizados, então ambos apresentam o mesmo conjunto de serviços identificados; o flyover adiciona detalhes sem ocultar itens na aba.
 
 ## Fora de escopo
 
-- Reescrever HTML/CSS.
+- Redesenhar a informação, os fluxos ou a composição funcional dos módulos; o polimento desta etapa se limita à camada visual compartilhada.
 - Criar build step.
 - Alterar regras financeiras, endpoints ou banco.
 
 ## Changelog
 
+- `4.80` — 2026-11-26 — Alinha as telas restantes — Contas, Cartões, Importação, Categorias, Histórico, Preferências, Instruções e Sobre — à camada visual premium compartilhada.
+- `4.79` — 2026-11-26 — Ajusta a orientação de Empréstimos para responder à largura útil real do conteúdo.
+- `4.78` — 2026-11-26 — Registra a camada visual compartilhada de Empréstimos e Efeito Borboleta, com superfícies premium, hierarquia de leitura e reflow para desktops compactos.
+- `4.77` — 2026-11-26 — Registra o alinhamento de Objetivos ao padrão de flyover e listagem de Limites.
+- `4.76` — 2026-11-26 — Remove a coluna vazia herdada do workspace de Limites e deixa a grade de duas colunas restrita à listagem.
+- `4.75` — 2026-11-26 — Registra a correção de precedência que mantinha o painel de Limites comprimido após o novo layout.
+- `4.74` — 2026-11-26 — Corrige o encolhimento indevido do workspace de Limites após a migração do formulário para flyover.
+- `4.73` — 2026-11-26 — Registra o flyover de cadastro de Limites como reaproveitamento do padrão de overlay de Lançamentos, com abertura para novo registro e edição.
+- `4.72` — 2026-11-26 — Polimenta Limites e Relatórios com cabeçalhos editoriais, métricas silenciosas, listas/tabelas de baixa ênfase e reflow compacto.
+- `4.71` — 2026-11-26 — Completa o tratamento visual do Histórico do Consultor com cabeçalho, filtro e lista editorial responsiva.
+- `4.70` — 2026-11-26 — Equaliza a moldura visual das abas Consultor e Saúde Financeira no Cockpit, preservando os estados locais e a adaptação a desktops compactos.
+- `4.69` — 2026-11-26 — Garante consistência entre a lista resumida de Assinaturas e o conjunto completo do flyover analítico.
+- `4.68` — 2026-11-26 — Registra o agrupamento editorial de eventos pontuais e limites recorrentes dentro da visão de Tendências.
+- `4.67` — 2026-11-26 — Registra a composição editorial de Tendências com métricas integradas, menos molduras e achados/contexto sem cards redundantes.
+- `4.66` — 2026-11-26 — Torna as colunas de Saldos por moeda fluidas e elimina a rolagem horizontal no quadro compacto.
+- `4.65` — 2026-11-26 — Registra o ajuste de espaçamento do quadro Saldos por moeda para proteger a leitura dos valores em desktops compactos.
+- `4.64` — 2026-11-26 — Padroniza a superfície raiz dos overlays para seguir o tema claro/escuro e elimina a divergência cromática dos flyovers.
+- `4.63` — 2026-11-26 — Unifica a linguagem visual das abas do app em uma faixa leve, com seleção por contraste, indicador discreto e foco acessível.
+- `4.62` — 2026-11-26 — Registra a normalização da coluna de estimativa bruta para duas casas decimais, preservando a precisão do valor unitário.
+- `4.61` — 2026-11-26 — Registra a coluna de estimativa bruta dos Eventos, o estado `Não estimado` e o rodapé de limitações financeiras.
+- `4.60` — 2026-11-26 — Uniformiza a hierarquia visual das abas do Portfólio, evita estiramento dos cards de Análise e prepara Eventos/Histórico para desktops compactos.
+- `4.59` — 2026-11-26 — Consolida o gráfico compacto de rentabilidade com CDI/IPCA e remove o contrato frontend do botão/drawer duplicado.
+- `4.58` — 2026-11-26 — Registra o fallback da evolução compacta para séries mensais de rentabilidade já existentes.
+- `4.57` — 2026-11-26 — Registra a evolução compacta do Portfólio e o carregamento/desmontagem do gráfico sem duplicar a Análise.
+- `4.56` — 2026-11-26 — Atualiza o contrato visual compartilhado dos formulários para ritmo vertical consistente e ações auxiliares alinhadas sem rótulo redundante.
+- `4.55` — 2026-11-26 — Padroniza altura e alinhamento de campos de texto, seleção e data no flyover de Lançamentos, incluindo o modo compacto.
+- `4.54` — 2026-11-26 — Refina `transactions-view.js` e `transaction-list.js` com hierarquia compartilhada de contexto, filtros, contador e linhas para Lançamentos.
+- `4.53` — 2026-11-25 — Adiciona `subscriptions-flyover.js` e registra a subaba contextual de Assinaturas em Tendências, mantendo a leitura analítica fora do menu principal.
+- `4.51` — 2026-11-25 — Documenta a aba consolidada de revisão de classificação acionada pelo fechamento mensal.
+- `4.50` — 2026-11-25 — Documenta a largura confortável de até `760px` e os seletores de contexto fora dos flyovers de lançamentos.
+- `4.49` — 2026-11-24 — Move os formulários de lançamentos para flyovers acessíveis e documenta a resposta por largura real do painel e o tratamento de mensagens condicionais.
+- `4.48` — 2026-11-24 — Reaplica a gramática premium compartilhada à camada de lançamentos de contas e cartões.
+- `4.47` — 2026-11-24 — Permite múltiplas ações contextuais em um item do flyout de notificações.
+- `4.46` — 2026-11-24 — Padroniza a gramática visual dos cabeçalhos e disclosures do Cockpit.
+- `4.45` — 2026-11-24 — Registra navegação contextual entre Limites e Relatórios, com preservação de período/aba, expansão do agrupamento e destaque do destino.
+- `4.44` — 2026-11-24 — Ajusta o breakpoint do trio executivo para preservar a leitura em desktops compactos até `1280px`.
+- `4.43` — 2026-11-24 — Uniformiza o ritmo vertical do Cockpit, organiza Saldos/Portfólio/Dívidas em faixa adaptativa e alinha a altura dos gráficos finais.
+- `4.42` — 2026-11-24 — Estabiliza o flyout de notificações no topo e aprimora suas abas internas com contagens e navegação por teclado.
+- `4.41` — 2026-11-24 — Adiciona o atalho “Ver Limites” ao Orçamento e organiza Saldos por moeda e Portfólio por tipo em colunas paralelas no desktop.
+- `4.40` — 2026-11-23 — Evolui o resumo do Cockpit com Saúde Financeira compacta, Evolução mensal e Orçamento do mês reaproveitados de Tendências, coluna única de saldos conciliados e sino consolidado de notificações.
+- `4.39` — 2026-11-23 — Implementa adaptação automática para desktop compacto por largura CSS até `1180px`, com sidebar de ícones, cabeçalho flexível e grids preparados para `1280×800` e `1024×768`.
+- `4.38` — 2026-11-23 — Estrutura a sidebar em zonas de identidade, navegação principal e utilidades, remove a scrollbar própria no desktop e reforça foco, tooltip, chevrons e estado ativo no modo recolhido.
+- `4.37` — 2026-11-23 — Aplica o segundo passe premium à camada de conteúdo com tokens de superfície, canvas neutro, elevação discreta, hierarquia tipográfica e redução de contornos em painéis, listas e formulários.
+- `4.36` — 2026-11-23 — Implementa a primeira etapa do polimento premium do shell, com tokens visuais, sidebar hierarquizada, alertas discretos, cabeçalho editorial e superfícies de baixo ruído.
 - `4.31` — 2026-09-04 — Busca global reforçada com `role="dialog"`, `aria-modal`, descrição, relação campo/resultados, foco confinado e restauração segura.
 - `4.30` — 2026-09-04 — Adicionado `portfolio-events.js` para carregar e apresentar sob demanda os eventos históricos da carteira, com cache de sessão e sem cálculos financeiros no frontend.
 - `4.29` — 2026-09-04 — Relatórios remove DOM/`outerHTML` intermediário dos rankings virtualizados e preserva detalhes sob demanda; Portfólio elimina a segunda construção das fábricas de linha antes da janela visível.
@@ -344,6 +482,11 @@ export function createXxxView({ state, elements, services, formatters, actions }
 
 ## Changelog
 
+- `4.52` — 2026-11-25 — A revisão consolidada de classificação respeita a marcação backend de fluxos de Portfólio cuja origem financeira já é a classificação.
+
+- `4.35` — 2026-10-18 — Inventaria explicitamente os módulos do Portfólio usados pelo app e cobertos pelos contratos frontend.
+- `4.34` — 2026-10-11 — Inventariados `webllm-client.js` e `webllm-worker.js` como módulos utilitários da inferência local; documentada a origem de `theme-init.js` para inicialização de tema/privacidade/densidade sem script inline.
+- `4.33` — 2026-09-25 — Inventariado `loans-view.js` entre as views funcionais, registrando sua responsabilidade de apresentação e integração sem regras financeiras no navegador.
 - `4.32` — 2026-09-04 — Barra do Histórico de Operações ganhou distribuição responsiva; abas de Relatórios atualizam `aria-labelledby` conforme a seleção; Sobre ganhou grade de leitura mais equilibrada.
 
 ## Relacionados

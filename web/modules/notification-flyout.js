@@ -1,4 +1,4 @@
-// spec: cockpit/alertas-cockpit v1.1 — critérios 2, 6, 8 e 9
+// spec: cockpit/alertas-cockpit v1.13 — critérios 2, 6, 8 e 9
 const META = {
   critical: { title: "Alertas críticos", empty: "Nenhum alerta crítico pendente. Suas contas e limites estão em dia." },
   informational: { title: "Informativos", empty: "Nenhum novo evento ou provento registrado para esta semana." },
@@ -59,10 +59,34 @@ export function createNotificationFlyout({ onAction, onMarkSeen } = {}) {
     button.type = "button";
     button.id = `notification-tab-${name}`;
     button.className = "notification-flyout-tab";
-    button.textContent = notificationSectionLabel(name);
+    button.classList.add(`notification-tab-${name}`);
+    const label = document.createElement("span");
+    label.className = "notification-flyout-tab-label";
+    label.textContent = notificationSectionLabel(name);
+    const count = document.createElement("b");
+    count.className = "notification-flyout-tab-count";
+    count.textContent = "0";
+    button.append(label, count);
     button.setAttribute("role", "tab");
     button.setAttribute("aria-controls", "cockpitNotificationFlyoutPanel");
     button.addEventListener("click", () => selectSection(name));
+    button.addEventListener("keydown", (event) => {
+      const order = ["critical", "informational"];
+      const currentIndex = order.indexOf(name);
+      const nextIndex = event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? (currentIndex + 1) % order.length
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? (currentIndex - 1 + order.length) % order.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? order.length - 1
+              : -1;
+      if (nextIndex < 0) return;
+      event.preventDefault();
+      selectSection(order[nextIndex]);
+      [criticalTab, informationalTab][nextIndex].focus();
+    });
     return button;
   }
 
@@ -88,10 +112,18 @@ export function createNotificationFlyout({ onAction, onMarkSeen } = {}) {
       const selected = name === section;
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
+      tab.querySelector(".notification-flyout-tab-label").textContent = notificationSectionLabel(name);
+      const count = name === "informational"
+        ? payload[name].filter((item) => !item.seen).length
+        : payload[name].length;
+      tab.querySelector(".notification-flyout-tab-count").textContent = String(count);
+      tab.setAttribute("aria-label", `${notificationSectionLabel(name)}: ${count}`);
     }
     body.setAttribute("aria-labelledby", section === "critical" ? criticalTab.id : informationalTab.id);
     body.replaceChildren();
-    const items = payload[section];
+    const items = section === "informational"
+      ? payload[section].filter((item) => !item.seen)
+      : payload[section];
     if (!items.length) {
       const empty = document.createElement("p");
       empty.className = "notification-flyout-empty";
@@ -116,20 +148,47 @@ export function createNotificationFlyout({ onAction, onMarkSeen } = {}) {
     const description = document.createElement("p"); description.textContent = item.description || "";
     const time = document.createElement("time"); time.dateTime = item.date_or_period || ""; time.textContent = item.date_or_period || "";
     article.append(heading, description, time);
-    if (item.action?.label) {
-      const action = document.createElement("button");
-      action.type = "button"; action.className = "ghost small-button notification-flyout-action";
-      action.textContent = item.action.label;
-      action.addEventListener("click", async () => {
-        action.disabled = true;
-        try {
-          await onAction?.(item.action, item);
-          close();
-        } catch {
-          status.textContent = "Não foi possível abrir o destino. Tente novamente.";
-        } finally { action.disabled = false; }
+    const actions = Array.isArray(item.actions)
+      ? item.actions
+      : item.action?.label ? [item.action] : [];
+    const hasSeenAction = section === "informational" && !item.seen;
+    if (actions.length || hasSeenAction) {
+      const actionGroup = document.createElement("div");
+      actionGroup.className = "notification-flyout-actions";
+      actions.forEach((itemAction) => {
+        const action = document.createElement("button");
+        action.type = "button"; action.className = "ghost small-button notification-flyout-action";
+        action.textContent = itemAction.label;
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          try {
+            await onAction?.(itemAction, item);
+            close();
+          } catch {
+            status.textContent = "Não foi possível abrir o destino. Tente novamente.";
+          } finally { action.disabled = false; }
+        });
+        actionGroup.append(action);
       });
-      article.append(action);
+      if (hasSeenAction) {
+        const seenAction = document.createElement("button");
+        seenAction.type = "button";
+        seenAction.className = "notification-flyout-seen-action";
+        seenAction.textContent = "Marcar como lido";
+        seenAction.addEventListener("click", async () => {
+          seenAction.disabled = true;
+          try {
+            await onMarkSeen?.([item.id]);
+            item.seen = true;
+            render();
+          } catch {
+            status.textContent = "Não foi possível marcar o informativo como lido. Tente novamente.";
+            seenAction.disabled = false;
+          }
+        });
+        actionGroup.append(seenAction);
+      }
+      article.append(actionGroup);
     }
     return article;
   }

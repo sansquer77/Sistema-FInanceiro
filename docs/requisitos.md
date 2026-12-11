@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 3.11
-atualizado: 2026-09-05
+versao: 3.43
+atualizado: 2026-11-26
 relacionados:
   - "[[arquitetura]]"
   - "[[visao-produto]]"
@@ -14,7 +14,7 @@ tags: [produto, meta]
 # Requisitos
 
 > [!info] Status
-> **implementado** (escopo vivo) · versão: `3.11` · área: `meta` · atualizado em 2026-09-05 · relacionados: [[arquitetura]], [[visao-produto]], [[specs/backup-restauracao]]
+> **implementado** (escopo vivo) · versão: `3.43` · área: `meta` · atualizado em 2026-11-26 · relacionados: [[arquitetura]], [[visao-produto]], [[specs/consultor]], [[specs/tendencias-saude-financeira]]
 
 ## Objetivo
 
@@ -27,11 +27,14 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - **Autenticação local**: cadastro, login, logout e sessão por cookie HTTP-only. Ver [[seguranca-autenticacao]].
 - **Gestão de Perfil**: alteração de e-mail, alteração de senha e exclusão da conta do usuário autenticado.
 - **Recuperação de senha**: código temporário enviado por e-mail SMTP configurado localmente de forma segura, com assistente para Gmail e Outlook/Microsoft usando senha de app. Ver [[recuperacao-senha]].
+- **Alerta de recuperação de senha**: a Central de Notificações avisa o usuário enquanto não houver configuração SMTP utilizável, pois sem ela não será possível recuperar o acesso caso a senha seja esquecida. Ver [[specs/recuperacao-senha]] e [[specs/alertas-cockpit]].
 - **Contas-correntes**: cadastro, edição, listagem, arquivamento e restauração de contas com suporte a naturezas distintas (`liquidity` - liquidez, `wallet` - carteira física, `investment` - investimento) e moedas múltiplas (`BRL`, `USD`, `EUR`, `GBP`). Ver [[contas-correntes]].
 - **Lançamentos normais**: receitas, despesas, transferências, câmbio e investimentos manuais com impacto em saldo e suporte a taxas de câmbio históricas quando houver conversão entre moedas; lançamentos de conta ou cartão em moeda estrangeira sem cotação manual usam a última PTAX de venda disponível até a data do lançamento para normalização em BRL. Ver [[lancamentos]] e [[cartoes]].
-- **Recorrência e Parcelamento**: suporte a séries de lançamentos periódicos ou parcelados com acompanhamento de índice de parcelas e conciliação bancária (`reconciled_at`). Ver [[lancamentos]].
+- **Recorrência e Parcelamento**: suporte a séries de lançamentos periódicos — incluindo recorrência diária em contas — ou parcelados com acompanhamento de índice de parcelas e conciliação bancária (`reconciled_at`). Valores futuros podem usar a média dos lançamentos recentes compatíveis. Ver [[lancamentos]].
 - **Cartões de Crédito**: cadastro de cartões com limite, emissor, bandeira, fechamento, vencimento e conta preferencial de pagamento. Lançamentos de despesas e receitas no cartão por fatura mensal (formato `AAAA-MM`), conciliação de lançamentos, compras parceladas/recorrentes, movimentação entre faturas e fluxo de pagamento de fatura (integral ou parcial, com saldo residual lançado na fatura seguinte) integrado às contas-correntes. Ver [[cartoes]].
 - **Limites de Gastos (Metas/Budgets)**: estabelecimento de limites de despesas mensais por categoria e subcategoria. Ver [[limites-gastos]].
+- **Objetivos Financeiros e Fundos de Provisão**: metas, provisões anuais reiniciáveis com histórico auditável, reservas contínuas, contribuição necessária, comparação entre projeção conservadora e com rendimento, resumo da Reserva de Emergência e exclusividade de recursos para impedir dupla contagem. No reinício, vínculos de investimentos com saldo são preservados e os sem saldo são removidos. Ver [[specs/objetivos-financeiros]].
+- **Empréstimos e Financiamentos**: cadastro manual multimoeda e estudos determinísticos Price/SAC, correção por TR/IPCA/poupança e projeção futura pela janela oficial dos últimos 12 meses publicados. A tela separa contratos ativos e histórico de quitados/arquivados, preservando pagamentos e distinguindo saldo em aberto arquivado. Em implantação: comparação opcional entre juros economizados na quitação e rendimento bruto estimado dos mesmos aportes a 100% CDI no prazo original, usando a última taxa diária publicada como cenário constante, sem impostos, tarifas ou recomendação automática. Crédito Rotativo está em implantação, com monitoramento de saldo aberto, pagamento parcial integrado sem duplicação, prioridade nas estratégias, estudo individual datado, comparação opcional com Price e rascunho editável Price iniciado pelo alerta de troca. O módulo é de monitoramento e consulta: movimentos em Contas/Cartões podem atualizar o acompanhamento, mas nenhuma ação de Empréstimos cria ou altera lançamentos. MVP inicial aprovado na versão `2.1.0`. Ver [[specs/emprestimos-quitacao]] e [[specs/efeito-borboleta]].
 - **Portfólio de Investimentos**: posições iniciais (`opening positions`) e operações de investimento, autocomplete de ativos já utilizados, resgates por quantidade com baixa FIFO, histórico imutável de resultado realizado, metas percentuais por classe e agenda futura de eventos de ações/ETFs/BDRs consultada em B3/Nasdaq com fallback Yahoo e cache diário. A agenda inclui proventos, bonificações, desdobramentos e grupamentos informados pela B3, com Data ex ajustada pelo calendário nacional ANBIMA local, pagamento opcional fornecido pelo provedor, carteiras associadas, fonte explícita e sem estimativa de provento total ou conversão monetária de fatores societários. Ausência de anúncio futuro ou calendário não é apresentada como erro. Suporte a ações/ETFs/BDRs (`stock`), cripto volátil (`crypto`), stablecoins (`stablecoin`), fundos (`fund`), renda fixa (`fixed_income`), previdência privada (`private_pension`), poupança (`savings`) e outros (`other`). Ver [[investimentos-portfolio]].
 - **Precificação e Validação de Ativos**:
   - Integração com Yahoo Finance (ações e fundos) e CoinGecko/Yahoo (criptoativos) para cotações automáticas.
@@ -42,11 +45,12 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - **Classificação Assistida**: sugestão local de categoria e subcategoria por correspondência exata normalizada com o histórico do próprio usuário, sem dependência de internet. Ver [[classificacao-assistida]].
 - **Cockpit e Relatórios**: resumo financeiro mensal com seletor de mês, saldos por moeda, planejamento recorrente, dívidas parceladas, portfólio por tipo, maiores receitas/despesas, relatórios por categoria, subcategoria, conta, tag e fluxo diário. Alertas do Cockpit organizados em indicadores dedicados (críticos e informativos) via flyout global. Ver [[specs/alertas-cockpit]], [[relatorios]] e [[arquitetura]].
 - **Importação de Dados**:
-  - Leitura e importação de extratos externos em formato `.csv` ou `.xls`.
+  - Leitura e revisão de extratos externos em formato `.csv`, `.xls`, `.ofx` ou `.qfx`.
   - Importação de lançamentos por meio de planilhas de modelo do sistema (`.xlsx`) para contas e cartões.
+  - Aprendizado local de correções confirmadas de descrição/classificação, isolado por usuário e conta/cartão, aplicado com identificação na próxima prévia.
   - Ver [[importacao-dados]].
 - **Histórico de Operações**: auditoria funcional somente leitura com filtros, busca, agrupamentos e rastreio de lotes por `operation_batch_id`. Ver [[historico-operacoes]].
-- **Consultor**: análises pré-formatadas por IA na aba Consultor do Cockpit, mediante IA geral configurada, ativação explícita e consentimento de acesso aos dados financeiros do usuário. Usa catálogo fechado em seletor, contexto minimizado, Perfil Complementar criptografado em SQLite, histórico por usuário e expurgo automático quando IA/Consultor/consentimento são desabilitados. Ver [[specs/consultor]].
+- **Consultor**: análises pré-formatadas por IA na aba Consultor do Cockpit, com IA local WebLLM como prioridade padrão e IA remota opt-in como prioridade alternativa ou fallback consentido. Preferências permitem preparar, conferir e remover o modelo no cache privado de cada navegador; pesos não ficam no app, SQLite, backup ou servidor. Usa catálogo fechado em seletor, contexto minimizado montado no backend, Perfil Complementar criptografado em SQLite, histórico por usuário e expurgo automático quando o Consultor ou o consentimento remoto são desabilitados. A Análise da Carteira pode incluir pesquisa macroeconômica web sem dados do usuário antes da inferência, se a política permitir e o provedor oferecer busca compatível. Ver [[specs/consultor]], [[adr/0019-inferencia-local-webllm]] e [[adr/0020-pesquisa-macro-consultor]].
 - **Sobre o app**: tela informativa no grupo Usuário com objetivo, funcionalidades, tecnologias, contato e infraestrutura mínima. Ver [[sobre-app]].
 - **Interface web estática**: painéis locais em `web/`, sem framework ou build step; dependências browser aprovadas são fixadas, auditadas e distribuídas localmente para manter operação offline. Ver [[arquitetura]], [[adr/0002-modularizacao-frontend]] e [[adr/0013-dependencias-frontend-v2]].
 - **Distribuição desktop**: pacotes macOS e Windows com instaladores, modo local e launchers opcionais para rede local confiável. Ver [[distribuição]].
@@ -59,12 +63,12 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - Operação como serviço multiusuário de alta concorrência ou exposto diretamente à internet. O uso doméstico em LAN confiável com poucos usuários e baixa concorrência é suportado pelo SQLite/WAL, sem prometer escala de servidor dedicado.
 - Suporte formal, SLA, consultoria, garantia de funcionamento ou compromisso de atendimento a usuários.
 
-## Escopo planejado da fundação v2
+## Fundação v2 e evolução contínua
 
-- **Gráficos compartilhados**: migrar progressivamente os gráficos para um adaptador ApexCharts local, preservando tokens, acessibilidade, tabelas alternativas e semântica financeira.
-- **Máscaras de entrada**: IMask local para dinheiro e datas adequadas, sem substituir validação do backend nem alterar contratos monetários.
+- **Gráficos compartilhados**: gráficos existentes usam o adaptador local ApexCharts, preservando tokens, acessibilidade, tabelas alternativas e semântica financeira.
+- **Máscaras de entrada**: IMask local apoia entradas monetárias e datas, sem substituir a validação do backend nem alterar contratos monetários.
 - **Command Palette**: lançador nativo por `Cmd+K`/`Ctrl+K`, com experiência equivalente ao padrão cmdk e sem introduzir React.
-- **Virtualização**: listas extensas renderizam apenas a janela visível e overscan, mantendo altura total por espaçadores e preservando filtros, ordenação, foco e acessibilidade.
+- **Virtualização**: adoção progressiva; Faturas e Histórico de Operações ainda aguardam integração às listas compartilhadas de altura fixa.
 - Ver [[specs/frontend-fundacao-v2]] e [[adr/0013-dependencias-frontend-v2]].
 
 ## Regras funcionais
@@ -81,12 +85,14 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - Operações financeiras e administrativas relevantes devem gerar registro no Histórico de Operações, sem armazenar senhas, tokens ou segredos.
 - Categorias, subcategorias e tags em uso por lançamentos não podem ser excluídas.
 - Sugestões de classificação devem ser isoladas por usuário e grupo, não sobrescrever escolhas manuais e só preencher os campos quando houver suporte e dominância suficientes.
-- Importações podem criar categorias, subcategorias e tags inexistentes para o usuário autenticado.
+- Na prévia de importação, categoria e subcategoria devem ser selecionadas entre as opções existentes e compatíveis com o tipo do lançamento; somente tags novas podem ser criadas nesse fluxo.
+- A importação deve detectar possíveis duplicatas pela igualdade de instrumento, tipo, data, valor, categoria e subcategoria, oferecendo ignorar ou substituir um lançamento existente. Se houver múltiplos candidatos, o usuário deve escolher qual substituir.
 - Linhas importadas com situação diferente de `Pago` são ignoradas e reportadas.
 - Pagamento de fatura de cartão de crédito só é permitido em contas da mesma moeda do cartão e gera uma transação de despesa automática na conta escolhida.
 - Relatórios e limites consideram lançamentos de cartão pela competência da fatura (`invoice_month`), não pela data da compra.
 - Cockpit considera receitas/despesas/aportes em múltiplas moedas no mês selecionado, e o planejamento recorrente inclui lançamentos recorrentes de cartões.
 - Cockpit considera faturas de cartão por competência (`invoice_month`) no mês selecionado, mantendo a fatura visível mesmo após pagamento e excluindo o pagamento agregado das despesas analíticas para evitar duplicidade.
+- Objetivos financeiros aceitam somente investimentos consolidados como cobertura; o valor atual de todos os movimentos do ativo, em BRL, compõe o saldo reservado e as projeções sem criar movimentação manual.
 
 ## Regras de segurança
 
@@ -135,6 +141,41 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 
 ## Changelog
 
+- `3.43` — 2026-11-26 — Sincroniza o escopo vivo com a versão `2.2.0`, incluindo a camada visual premium, a adaptação para desktops compactos e a documentação atualizada do schema `20012`.
+- `3.42` — 2026-10-11 — Registra o enriquecimento opcional da Análise da Carteira com cenário macroeconômico pesquisado sem contexto do usuário.
+- `3.41` — 2026-10-10 — Define que o preparo manual do modelo local ocorre no cache privado de cada navegador, sem consumo de armazenamento no servidor.
+- `3.40` — 2026-10-10 — A seleção de IA é centralizada por usuário: local primeiro por padrão, remota somente com consentimento inclusive como fallback, e resumo determinístico como último recurso para Consultor e Tendências.
+
+- `3.39` — 2026-10-10 — Consultor inicia evolução para inferência local WebLLM, com prioridade local padrão, download do modelo no primeiro uso e fallback remoto somente com consentimento. Ver [[specs/consultor]].
+
+- `3.38` — 2026-10-05 — Exige classificação existente compatível na importação e define revisão de duplicatas com opção de ignorar ou substituir lançamento existente.
+- `3.37` — 2026-10-05 — Inclui revisão de arquivos OFX e aprendizado contextual de ajustes de importação por conta/cartão.
+- `3.36` — 2026-09-27 — Inclui aviso persistente para configuração ausente de recuperação de senha por e-mail.
+- `3.35` — 2026-09-27 — Inclui recorrência diária de conta e aproveita a média histórica já disponível para séries recorrentes.
+- `3.34` — 2026-09-27 — Inclui reinício de provisão anual com histórico preservado e vínculo condicionado a saldo de investimento.
+- `3.33` — 2026-09-27 — Inclui no escopo a aba Histórico de Empréstimos e Financiamentos, sem perda ou alteração dos lançamentos associados.
+- `3.32` — 2026-09-27 — Define a escolha inicial entre quitação integral e amortização e a comparação da quitação com CDI pelo mesmo principal.
+- `3.31` — 2026-09-27 — Define a última taxa diária CDI publicada como premissa constante e explícita para a comparação quitação × investimento.
+- `3.30` — 2026-09-27 — Especifica comparação indicativa entre amortizar uma dívida e investir os mesmos aportes a 100% CDI bruto no prazo original.
+- `3.29` — 2026-09-25 — Adiciona rascunho editável de novo Price a partir do alerta de troca do Crédito Rotativo, sem criação automática de contrato.
+- `3.28` — 2026-09-25 — Conclui a implementação do estudo individual de Crédito Rotativo definido na etapa anterior, sem gerar lançamentos.
+- `3.27` — 2026-09-25 — Inicia o estudo individual do Crédito Rotativo com pagamentos datados e comparação opcional com proposta Price, sempre sem gerar lançamentos.
+- `3.26` — 2026-09-25 — Registra o início da implementação do modelo rotativo e sua inclusão nas estratégias, mantendo o estudo individual pendente e a regra de mão única.
+- `3.25` — 2026-09-25 — Fecha critérios e plano do Crédito Rotativo e explicita que Empréstimos nunca gera lançamentos; a integração é de mão única.
+- `3.24` — 2026-09-25 — Fecha convenções de taxa e calendário do Crédito Rotativo; critérios da evolução e vigência de alterações seguem pendentes.
+- `3.23` — 2026-09-25 — Rotativos passam à frente de Price/SAC nas estratégias e encerramento por troca gera alerta de cadastro manual do novo Price.
+- `3.22` — 2026-09-25 — Define que o saldo residual de uma fatura parcialmente paga inicia/atualiza o acompanhamento de Crédito Rotativo sem novo lançamento.
+- `3.21` — 2026-09-25 — Crédito Rotativo inicia desenho como modelo próprio de saldo aberto, pagamentos conciliados e possível conversão para Price.
+- `3.20` — 2026-09-25 — Expansão de Empréstimos para sistemas Price/SAC indexados; Crédito Rotativo explicitado como escopo futuro separado.
+- `3.19` — 2026-09-25 — Empréstimos oferece seleção explícita entre Price e SAC prefixado, com explicação comparativa e estimativas pelo método escolhido.
+- `3.18` — 2026-09-25 — Empréstimos apresenta compromisso nominal, principal devedor estimado e juros futuros calculados pelo modelo Price.
+- `3.17` — 2026-09-25 — Empréstimos permite excluir o contrato com confirmação de senha e desvincular pagamentos sem alterar os lançamentos originais.
+- `3.16` — 2026-09-25 — Empréstimos e Financiamentos movido para o escopo implementado após aprovação do MVP na versão `2.1.0`.
+- `3.15` — 2026-09-24 — Esclarece a separação entre acompanhamento de dívidas em Empréstimos e estudos teóricos no Efeito Borboleta.
+- `3.14` — 2026-09-24 — Registra Empréstimos e quitação como funcionalidade em implantação.
+
+- `3.13` — 2026-09-23 — Especificada a cobertura de objetivos apenas por investimentos consolidados, com o valor atual do ativo compondo o saldo reservado e as projeções.
+- `3.12` — 2026-09-23 — Incluídos objetivos financeiros, fundos de provisão, resumo da Reserva de Emergência e comparação gráfica de cenários no escopo funcional da V2.
 - `3.11` — 2026-09-05 — Backup completo autenticado incorporado ao escopo e cenário doméstico com poucos usuários concorrentes explicitado como suportado, mantendo alta concorrência/Internet fora do contrato.
 - `3.10` — 2026-09-04 — Data ex derivada de eventos B3 passa a usar calendário nacional ANBIMA persistido localmente e atualizado anualmente sem fonte alternativa.
 - `3.9` — 2026-09-04 — Agenda B3 passa a incluir bonificações, desdobramentos e grupamentos, mantendo fonte explícita e sem converter fatores societários em valores monetários.

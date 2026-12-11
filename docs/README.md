@@ -2,13 +2,27 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 12.59
-atualizado: 2026-09-18
+versao: 16.67
+atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
 ---
 
 # Sistema Financeiro — Documentação
+
+## Sobre o produto
+
+O **Sistema Financeiro** é um aplicativo gratuito e open source de finanças pessoais para controlar contas, lançamentos, cartões de crédito, faturas, investimentos, orçamento e Saúde Financeira. O produto segue uma abordagem **local-first**: os dados permanecem no computador do usuário por padrão, em um banco SQLite, sem dependência obrigatória de nuvem para o uso diário.
+
+Para uma visão rápida, consulte o [README público do projeto](../README.md), a [página oficial do aplicativo](https://sistemafinanceiro.app.br) e a [página de download para Windows, macOS e Linux](https://sistemafinanceiro.app.br/download).
+
+### Caminhos rápidos
+
+- [Visão geral do produto](visao-produto.md) — proposta, princípios e estado atual dos módulos.
+- [Como instalar e executar](../README.md#como-rodar-a-partir-do-código) — execução a partir do código-fonte.
+- [Como baixar uma versão pronta](https://sistemafinanceiro.app.br/download) — pacotes oficiais para desktop e servidor.
+- [Documentação de distribuição](distribuição.md) — geração, instalação e validação dos pacotes.
+- [Arquitetura do sistema](arquitetura.md) — camadas, rotas, tabelas e fluxos principais.
 
 > [!info] Como usar este vault
 > Abra esta pasta no **Obsidian** para navegação por wikilinks, grafo de dependências e painel de tags. Funciona igualmente como markdown puro em qualquer IDE ou agente de IA. O processo de desenvolvimento está em [[sdd]].
@@ -30,6 +44,8 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[qualidade-codigo]] | Fronteiras de responsabilidade, sinais de alerta e regras de organização do código. |
 | [[distribuição]] | Regras de geração, limpeza, instalação e validação dos pacotes macOS e Windows. |
 | [[server]] | Provisionamento, operação, deploy e recuperação da instalação Linux com systemd e Nginx. |
+| [Política de segurança](../SECURITY.md) | Escopo de segurança, propriedades esperadas, versões suportadas e canal privado para vulnerabilidades. |
+| [Changelog público](../CHANGELOG.md) | Histórico de versões 2.x, compatibilidade, segurança e migração de dados por release. |
 | [[templates/spec-template]] | Template obrigatório para criar novos documentos. |
 
 ---
@@ -43,6 +59,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[specs/categorias-tags-gestao]] | ✅ implementado | Classificação |
 | [[specs/cartoes]] | ✅ implementado | Cartões |
 | [[specs/limites-gastos]] | ✅ implementado | Limites |
+| [[specs/objetivos-financeiros]] | ✅ implementado | Objetivos financeiros |
 | [[specs/classificacao-assistida]] | ✅ implementado | Classificação |
 | [[specs/investimentos-portfolio]] | ✅ implementado | Investimentos |
 | [[specs/relatorios]] | ✅ implementado | Relatórios |
@@ -57,13 +74,12 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[specs/preferencias-abas]] | ✅ implementado | Usuário |
 | [[specs/frontend-modularizacao]] | ✅ implementado | Frontend |
 | [[specs/bank-logos]] | ✅ implementado | Frontend |
-| [[specs/tendencias-saude-financeira]] | ✅ implementado | Diagnóstico |
+| [[specs/tendencias-saude-financeira]] | 🚧 em implementação | Diagnóstico |
 | [[specs/score-saude-financeira]] | ✅ implementado | Diagnóstico |
-| [[specs/consultor]] | ✅ implementado | Consultor |
+| [[specs/consultor]] | 🚧 em implementação | Consultor |
 | [[specs/privacidade-valores]] | ✅ implementado | Privacidade |
 | [[specs/alerta-nova-versao]] | ✅ implementado | Atualização |
 | [[specs/rentabilidade-portfolio]] | ✅ implementado | Investimentos |
-| [[specs/efeito-borboleta]] | ✅ implementado | Simulações |
 | [[specs/cockpit-calendario]] | ✅ implementado | Cockpit |
 | [[specs/Update Server]] | ✅ implementado | Distribuição |
 | [[distribuição]] | ✅ implementado | Distribuição |
@@ -72,8 +88,12 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[specs/manutencao-cache-cotacoes]] | ✅ implementado | Persistência |
 | [[specs/utilitarios-dominio]] | ✅ implementado | Arquitetura |
 | [[specs/desconcentracao-arquitetura-v2]] | ✅ implementado | Arquitetura v2 |
+| [[specs/desacoplamento-importacao-parsers]] | ✅ implementado | Arquitetura / Importação |
 | [[specs/alertas-cockpit]] | ✅ implementado | Cockpit |
 | [[specs/frontend-fundacao-v2]] | ✅ implementado | Frontend v2 |
+| [[specs/backup-restauracao]] | ✅ implementado | Backup e restauração |
+| [[specs/emprestimos-quitacao]] | 🚧 em implementação | Empréstimos e Financiamentos |
+| [[specs/efeito-borboleta]] | ✅ implementado | Simulações |
 
 ---
 
@@ -83,8 +103,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 
 | Spec | Status | Área |
 |---|---|---|
-| [[specs/open-finance]] | 📝 rascunho | Open Finance |
-| [[specs/backup-restauracao]] | 🔎 em revisão | Backup e restauração |
+| [[specs/open-finance]] | ❌ depreciado — provedor adequado ao usuário padrão não definido; integração continua fora do escopo atual | Open Finance |
 | [[specs/consolidacao-familiar]] | 📝 rascunho | Consolidação Familiar |
 | [[specs/imposto-renda]] | ❌ depreciado — custo de manter regras fiscais atualizadas não compensa para uso familiar | Investimentos |
 | [[specs/exportacao-dados]] | ❌ depreciado — arquivo SQLite já acessível por leitor genérico ou agente de IA | Exportação |
@@ -111,7 +130,11 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[adr/0014-desconcentracao-fachadas-e-roteamento]] | Fachadas compatíveis, roteamento declarativo e responsabilidades internas menores na fundação v2. |
 | [[adr/0015-ssrf-ai-endpoints]] | Validação de endpoints configuráveis de IA contra SSRF, com opt-in por env para provedores locais. |
 | [[adr/0016-calendario-mercado-anbima]] | Calendário nacional ANBIMA persistido localmente como fonte única para dias úteis derivados de eventos B3. |
-| [[adr/0018-backup-completo-criptografado]] | Decisão em revisão do pacote completo de backup com container ZIP e payload criptografado autenticado. |
+| [[adr/0019-inferencia-local-webllm]] | Inferência local WebLLM compartilhada, com prioridade local/remota e fallback consentido. |
+| [[adr/0020-pesquisa-macro-consultor]] | Pesquisa macroeconômica web sem dados do usuário para enriquecer a Análise da Carteira. |
+| [[adr/0021-janela-contexto-local-consultor]] | Janela de contexto do WebLLM no Consultor, limite do payload local e repetição de erros transitórios da IA remota. |
+| [[adr/0022-orcamento-tokens-saida-consultor]] | Orçamento de tokens de saída do Consultor remoto: piso de 2500 e teto de 4000, contra o truncamento causado pelo raciocínio interno do Gemini. |
+| [[adr/0018-backup-completo-criptografado]] | Pacote completo de backup com container ZIP e payload criptografado autenticado, validado nos runtimes distribuídos. |
 
 ---
 
@@ -152,6 +175,155 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.67` — 2026-12-11 — Adicionado o CHANGELOG público, reconstruído a partir das tags, commits e PRs da linha 2.x, com validação obrigatória das seções Segurança e Migração de dados nas releases.
+- `16.66` — 2026-12-11 — Adicionada a política raiz [[../SECURITY|SECURITY.md]], alinhada ao modo local-first/LAN, às fronteiras de autenticação, backups, IA configurável e distribuição, com canal privado de reporte.
+- `16.65` — 2026-12-10 — Adicionada uma entrada pública orientada a pessoas no MoC, com resumo do aplicativo de finanças pessoais, caminhos rápidos e links descritivos para instalação, downloads, arquitetura e distribuição.
+- `16.64` — 2026-12-10 — [[specs/sobre-app]] v1.15 registra a versão do produto `2.2.1` (PATCH), consolidando as correções de configuração e acesso em rede, especialmente no launcher Windows.
+- `16.63` — 2026-11-27 — [[specs/consultor]] v2.63 e [[adr/0019-inferencia-local-webllm]] v1.6 adicionam Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com resumo de uso e estimativa de memória.
+- `16.62` — 2026-11-27 — [[specs/consultor]] v2.62, [[specs/tendencias-saude-financeira]] v2.35 e [[adr/0019-inferencia-local-webllm]] v1.5 serializam gerações locais entre Tendências e Consultor para evitar perda cruzada do engine WebGPU.
+- `16.61` — 2026-11-27 — [[specs/seguranca-autenticacao]] v1.9 impede o frontend de disparar endpoints privados antes da confirmação de `/api/me`, removendo `401` esperados ao abrir a página sem login.
+- `16.60` — 2026-11-27 — [[specs/consultor]] v2.61 e [[adr/0019-inferencia-local-webllm]] v1.4 tratam `BindingError`/`GPUDeviceLostInfo` como perda da GPU, evitam warning de limpeza incompatível e orientam recarregar o Safari.
+- `16.59` — 2026-11-27 — [[specs/consultor]] v2.60 e [[adr/0019-inferencia-local-webllm]] v1.3 sincronizam a tela de Preferências com preparos locais em segundo plano, cancelam o polling ao sair, forçam nova leitura ao retornar e incluem o source map do WebLLM.
+- `16.58` — 2026-11-27 — [[specs/consultor]] v2.59 e [[adr/0019-inferencia-local-webllm]] v1.2 atualizam o WebLLM para 0.2.89, tornam o engine cancelável/single-flight, encerram falhas do Worker rapidamente, evitam o fallback automático pelo Worker no Safari e usam Qwen3 0.6B como fallback de memória.
+
+- `16.53` — 2026-11-27 — [[specs/Update Server]] v1.6 e [[server]] v1.10 corrigem a cópia de caminho Unicode para o volume Linux Endor montado no macOS, evitando falha `chflags`.
+- `16.54` — 2026-11-27 — [[specs/consultor]] v2.56 remove a referência fixa ao Edge nas mensagens de falha do adaptador WebGPU.
+- `16.55` — 2026-11-27 — [[specs/score-saude-financeira]] v3.9 corrige o alinhamento do botão **Ver análise** no card de Saúde Financeira do Cockpit.
+- `16.56` — 2026-11-27 — [[specs/consultor]] v2.57 corrige os controles do modelo local que permaneciam desabilitados após o engine ficar pronto.
+- `16.57` — 2026-11-27 — [[specs/consultor]] v2.58 encerra preparos locais pendurados após 60 segundos e reabilita os controles do modelo.
+- `16.52` — 2026-11-27 — [[specs/tendencias-saude-financeira]] v2.34 corrige a separação de listas numeradas retornadas pela IA na tela de Tendências.
+- `16.51` — 2026-11-27 — [[specs/Update Server]] v1.5 e [[server]] v1.9 corrigem a sincronização de `docs/distribuição.md` entre a homologação e o volume Endor com normalizações Unicode diferentes.
+- `16.50` — 2026-11-26 — [[specs/consultor]] v2.55 otimiza os prompts dos cards e compacta a série histórica do Score, mantendo a janela de 12 meses abaixo do orçamento local.
+- `16.49` — 2026-11-26 — [[specs/consultor]] v2.54 e [[adr/0021-janela-contexto-local-consultor]] v0.5 compactam o contexto da Análise da Carteira para IA local e remota, preservando agregados e totais omitidos.
+- `16.48` — 2026-11-26 — [[specs/consultor]] v2.53 corrige o contexto do card de Ralos Financeiros, incluindo série da janela, valores de orçamento e proteção contra ranking sem dados.
+- `16.47` — 2026-11-26 — [[specs/consultor]] v2.52 e [[adr/0019-inferencia-local-webllm]] v1.1 priorizam a criação do engine WebLLM na página para contornar falhas do Worker no Edge, mantendo fallback e diagnóstico técnico seguro.
+- `16.46` — 2026-11-26 — [[specs/consultor]] v2.51 e [[adr/0019-inferencia-local-webllm]] v1.0 diferenciam pesos baixados de engine local pronto, verificam o adaptador WebGPU e adicionam timeout/cancelamento do preparo e da inferência.
+- `16.45` — 2026-11-26 — [[specs/consultor]] v2.50 e [[adr/0021-janela-contexto-local-consultor]] v0.4 compactam o payload de vencimentos para IA local e remota, agrupando ativos equivalentes e removendo projeções repetidas.
+- `16.44` — 2026-11-26 — [[specs/consultor]] v2.49 diferencia respostas vazias do provedor e orienta nova tentativa ou troca de modelo.
+- `16.43` — 2026-11-26 — [[specs/consultor]] v2.48 diferencia falhas de cota/limite (`429`) e orienta o usuário sem expor detalhes brutos do provedor.
+- `16.42` — 2026-11-26 — [[specs/consultor]] v2.47 preserva respostas parciais do Consultor, sinaliza seções não identificadas e evita descartar conteúdo válido por falha de formatação.
+- `16.41` — 2026-11-26 — Sincroniza o vault com a versão do app `2.2.0`, registra o polimento visual premium e atualiza a documentação da migração para o schema `20012`; `trends.py` fica registrado como pendência monitorada.
+- `16.40` — 2026-11-01 — [[specs/consultor]] v2.36 e v2.37: prompt local acima da janela de 11.000 caracteres usa a IA remota quando permitida; a chamada remota repete erros transitórios em até 3 tentativas; e o orçamento de saída remoto sobe para piso 2500 / teto 4000 tokens. [[adr/0021-janela-contexto-local-consultor]] v0.3, [[adr/0022-orcamento-tokens-saida-consultor]] e [[arquitetura]] v4.57 registram as decisões.
+- `16.39` — 2026-10-31 — [[specs/consultor]] v2.34 limita o payload do card Melhor Destino enviado ao modelo local e solicita janela de 8192 tokens; [[adr/0021-janela-contexto-local-consultor]] e [[arquitetura]] v4.56 registram a decisão.
+- `16.38` — 2026-10-27 — [[specs/objetivos-financeiros]] v0.24 e [[arquitetura]] v4.54 documentam a identidade persistente dos ativos vinculados a objetivos e a migração de schema `20011`.
+- `16.37` — 2026-10-20 — [[specs/sobre-app]] v1.13 registra a versão do produto `2.1.2` (PATCH).
+- `16.36` — 2026-10-20 — [[specs/investimentos-portfolio]] v2.69 e [[specs/lancamentos]] v3.43 movem orientações dos aportes para ícones de informação e simplificam a referência bruta.
+
+- `16.35` — 2026-10-20 — [[specs/investimentos-portfolio]] v2.68 implementa a isenção de IR estimado para LCI/LCA e explicita a apuração de renda fixa por lote; IOF zera ao completar 30 dias.
+- `16.34` — 2026-10-20 — [[specs/investimentos-portfolio]] v2.67 e [[specs/lancamentos]] v3.42 esclarecem o total debitado nos aportes, custos opcionais e referência do valor bruto negociado.
+- `16.33` — 2026-10-19 — [[specs/limites-gastos]] v1.10 impede sobrescrever definição futura independente ao editar limite herdado para outra categoria.
+- `16.32` — 2026-10-19 — [[specs/seguranca-autenticacao]] v1.8 e [[arquitetura]] v4.53 passam a exigir `Cache-Control: no-store` e `Pragma: no-cache` nas respostas JSON da API.
+- `16.31` — 2026-10-18 — [[specs/objetivos-financeiros]] v0.23 define e implementa o status de ritmo pela necessidade de aporte atual contra o plano original, com atenção até 20%.
+- `16.30` — 2026-10-18 — Sincroniza o inventário frontend em [[specs/frontend-modularizacao]] v4.35, corrige metadados de specs e registra [[arquitetura]] v4.52 com as mudanças atuais em Limites e Objetivos.
+- `16.29` — 2026-10-18 — [[specs/objetivos-financeiros]] v0.22 mantém aportes iguais nos cenários, destaca o valor planejado e confirma o uso do saldo presente dos investimentos vinculados no aporte sugerido.
+- `16.28` — 2026-10-12 — [[specs/desacoplamento-importacao-parsers]] v1.0 implementa a separação de `financeiro/imports.py` em `import_utils.py`, `import_parsers.py`, `import_ofx.py` e `import_templates.py`; [[specs/importacao-dados]] v1.17 e [[arquitetura]] v4.51 sincronizados.
+
+- `16.27` — 2026-10-11 — Remove o script inline de inicialização do `index.html` para `web/theme-init.js`, respeitando a CSP sem adicionar exceções; elimina a referência ao source map ausente do IMask para evitar erro 404 no console.
+- `16.26` — 2026-10-11 — [[specs/consultor]] v2.17 registra logging operacional seguro para diagnosticar falhas remotas sem expor dados financeiros ou conteúdo da IA.
+- `16.25` — 2026-10-11 — [[specs/consultor]] v2.16 especifica pesquisa macroeconômica remota sem dados do usuário para a Análise da Carteira; [[arquitetura]] v4.50 e [[requisitos]] v3.42 sincronizados; decisão registrada em [[adr/0020-pesquisa-macro-consultor]].
+- `16.24` — 2026-10-11 — [[specs/consultor]] v2.15 elimina disclaimers duplicados e instrui a IA a não exibir valores monetários internos em centavos.
+- `16.23` — 2026-10-11 — [[specs/consultor]] v2.14 permite recomendações educacionais de compra, veda recomendações de venda de ativos da carteira e atualiza o disclaimer.
+- `16.22` — 2026-10-10 — [[specs/consultor]] v2.5 e [[adr/0019-inferencia-local-webllm]] v0.4 registram os controles do modelo local no cache privado do navegador e o comportamento em instalações por servidor.
+- `16.21` — 2026-10-10 — [[specs/tendencias-saude-financeira]] v2.26 e [[specs/consultor]] v2.4 centralizam a política de IA para os dois recursos; arquitetura v4.48.
+
+- `16.20` — 2026-10-10 — [[specs/consultor]] v2.2 e [[adr/0019-inferencia-local-webllm]] iniciam a implantação da IA local WebLLM, com download no primeiro uso e prioridade local padrão.
+
+- `16.19` — 2026-10-10 — [[specs/importacao-dados]] v1.16 aprende correções de linhas ignoradas como duplicidades, após revalidação e sem escrita de lançamentos; arquitetura v4.46.
+- `16.18` — 2026-09-27 — [[specs/recuperacao-senha]] v1.2 e [[specs/alertas-cockpit]] v1.5 definem alerta persistente quando não há recuperação por e-mail utilizável.
+- `16.17` — 2026-09-27 — [[specs/lancamentos]] v3.40 e [[requisitos]] v3.35 incluem recorrência diária de conta com a opção de média histórica.
+- `16.16` — 2026-09-27 — [[specs/lancamentos]] v3.40 adiciona recorrência diária de conta, incluindo média histórica.
+- `16.15` — 2026-09-27 — [[specs/objetivos-financeiros]] v0.21 adapta cards à largura útil; [[design/design-system]] v4.2 define reflow por container e contenção da navegação lateral.
+- `16.17` — 2026-11-11 — [[specs/emprestimos-quitacao]] v0.61 e [[specs/lancamentos]] v3.44 permitem associar a um empréstimo cada parcela de série da categoria `loan_payment`, editada individualmente.
+- `16.16` — 2026-11-11 — [[specs/emprestimos-quitacao]] v0.60 faz pagamento conciliado reduzir o contrato mesmo com revisão pendente; `adm/reparar_emprestimo_pagamento.py` ajusta contratos com pagamento reconhecido sem redução (dry-run por padrão).
+- `16.15` — 2026-11-11 — [[specs/emprestimos-quitacao]] v0.58 corrige o reconhecimento de parcela vinculada editada antes da conciliação, que deixava o contrato sem atualizar parcelas restantes.
+- `16.14` — 2026-09-27 — [[specs/objetivos-financeiros]] v0.20 remove o rótulo redundante “atendido” do indicador de progresso.
+- `16.13` — 2026-09-27 — Corrige o carregamento da tela de Objetivos após erro de sintaxe no gráfico; hash CSP do script inline sincronizado.
+- `16.12` — 2026-09-27 — [[specs/objetivos-financeiros]] v0.18 ajusta o gráfico de projeção, eixos e legenda para cards em duas colunas.
+- `16.11` — 2026-09-27 — [[specs/objetivos-financeiros]] v0.17 e [[specs/instrucoes-app]] v1.27 documentam cálculo e comportamento operacional de Meta, Provisão anual e Reserva contínua.
+- `16.10` — 2026-09-27 — [[specs/objetivos-financeiros]] v0.16 define reinício auditável de provisão anual e retenção de investimentos com saldo; [[specs/instrucoes-app]] v1.26 sincronizada; arquitetura v4.39 e requisitos v3.34 atualizados.
+- `16.9` — 2026-09-27 — [[specs/objetivos-financeiros]] v0.15 compacta os cards e explica os tipos de objetivo; [[specs/instrucoes-app]] v1.25 sincronizada.
+- `16.8` — 2026-09-27 — [[specs/efeito-borboleta]] v2.16 esclarece o resultado de amortização e reduz a ênfase das ressalvas CDI.
+- `16.7` — 2026-09-27 — [[specs/emprestimos-quitacao]] v0.57 adiciona a aba Histórico para contratos quitados/arquivados e pagamentos preservados; arquitetura v4.38 e requisitos v3.33 atualizados.
+- `16.6` — 2026-09-27 — [[specs/emprestimos-quitacao]] v0.56 e [[specs/efeito-borboleta]] v2.15 separam o estudo entre quitar agora (com comparação CDI automática) e amortizar (com parâmetros adicionais).
+- `16.5` — 2026-09-27 — [[specs/emprestimos-quitacao]] v0.55 e [[specs/efeito-borboleta]] v2.14 simplificam a premissa CDI para a última taxa diária publicada, mantida constante como cenário hipotético.
+- `16.4` — 2026-09-27 — [[specs/emprestimos-quitacao]] v0.54 e [[specs/efeito-borboleta]] v2.13 implementam a comparação indicativa entre quitação e investimento bruto dos mesmos aportes a 100% CDI no prazo original.
+- `16.3` — 2026-09-26 — [[specs/emprestimos-quitacao]] v0.53 implementa a premissa automática de indexadores com histórico oficial de doze meses e sinaliza/bloqueia o principal indexado desatualizado após pagamento conciliado.
+- `16.2` — 2026-09-26 — [[specs/emprestimos-quitacao]] v0.52 define a premissa futura dos indexadores pela taxa efetiva acumulada dos últimos 12 meses publicados, sinaliza revisão do principal após pagamento conciliado e amplia os testes Price/SAC × TR/IPCA/poupança.
+- `16.1` — 2026-09-25 — [[specs/emprestimos-quitacao]] v0.51 torna auditoria transacional no Crédito Rotativo e corrige avalanche/bola de neve com rotativos; [[specs/historico-operacoes]] v1.5 documenta o módulo e entidade.
+- `16.0` — 2026-09-25 — Registra o ciclo do alerta de troca: rascunho Price editável e lembrete marcado como lido após salvar o novo contrato.
+- `15.9` — 2026-09-25 — Registra o atalho editável para abrir cadastro Price a partir do alerta de troca do Crédito Rotativo.
+- `15.8` — 2026-09-25 — Registra etapa concluída do estudo individual do rotativo e atualização das instruções para pagamentos datados e comparação opcional Price.
+- `15.7` — 2026-09-25 — Atualiza [[specs/efeito-borboleta]] e [[specs/emprestimos-quitacao]] com estudo individual de rotativo e comparação opcional Price.
+- `15.6` — 2026-09-25 — [[specs/emprestimos-quitacao]] inicia o acompanhamento rotativo e inclui os contratos nas estratégias; estudo individual permanece em implementação.
+- `15.5` — 2026-09-25 — Documenta o início da implantação de Crédito Rotativo em Empréstimos e a integração unidirecional com Conta/Cartão.
+- `15.4` — 2026-09-25 — [[specs/emprestimos-quitacao]] fecha critérios e plano do Crédito Rotativo com regra explícita de mão única; [[specs/cartoes]] sincronizada.
+- `15.3` — 2026-09-25 — [[specs/emprestimos-quitacao]] define convenção de taxa diária/mensal, base de dias, data de pagamento e arredondamento para Crédito Rotativo.
+- `15.2` — 2026-09-25 — Rotativos têm prioridade nos estudos avalanche/bola de neve e podem ser encerrados como quitação ou troca, com alerta para cadastrar manualmente o Price.
+- `15.1` — 2026-09-25 — Pagamento parcial de fatura passa a ser a origem desenhada do saldo de um card rotativo, com alerta de dados incompletos e sem duplicação contábil.
+- `15.0` — 2026-09-25 — Iniciado na spec de Empréstimos o desenho do Crédito Rotativo para cheque especial e cartão, separando-o dos modelos Price/SAC.
+- `14.9` — 2026-09-25 — Backup automático com destino inválido deixa de bloquear a inicialização e gera alerta na Central de Notificações.
+- `14.8` — 2026-09-25 — Estratégias avalanche/bola de neve passam a incluir contratos indexados e destacar a correção estimada.
+- `14.7` — 2026-09-25 — Estudo individual aplica fatores históricos TR/IPCA/poupança e mostra a hipótese anual usada para períodos futuros.
+- `14.6` — 2026-09-25 — Schema `20009` e cadastro inicial de dados contratuais para indexadores; cálculos seguem em implementação.
+- `14.5` — 2026-09-25 — Spec de Empréstimos reaberta para indexação TR/IPCA/poupança; Crédito Rotativo fica registrado como evolução futura própria.
+- `14.4` — 2026-09-25 — Empréstimos passa a selecionar Price ou SAC prefixado, com migração compatível e guia comparativo no cadastro e na Central de Ajuda.
+- `14.3` — 2026-09-25 — Cards de empréstimos deixam de interpretar campos de estimativa ausentes como valores zerados.
+- `14.2` — 2026-09-25 — Central de Ajuda explica a leitura dos valores nominais e estimados do painel de empréstimos.
+- `14.1` — 2026-09-25 — Central de Ajuda explica a leitura do compromisso nominal, principal e juros estimados no painel de empréstimos.
+- `14.0` — 2026-09-25 — Empréstimos passa a distinguir no card compromisso nominal, principal estimado e juros futuros do modelo Price.
+- `13.9` — 2026-09-25 — Empréstimos posiciona editar, arquivar e excluir no topo do card; exclusão valida senha e preserva os lançamentos associados.
+- `13.8` — 2026-09-25 — Empréstimos agrupa gestão no cabeçalho dos cards e permite excluir contratos com senha, preservando os lançamentos da conta.
+- `13.7` — 2026-09-25 — Estudos de empréstimos passam a compartilhar uma área de resultado abaixo dos formulários; cada nova simulação substitui a anterior.
+- `13.6` — 2026-09-25 — A Central de Ajuda explica que o adicional mensal é somado à parcela contratual, enquanto a opção de redução se aplica à amortização extraordinária única.
+- `13.5` — 2026-09-25 — Efeito Borboleta separa parcela, adicional e desembolso total, além de exibir os resultados abaixo dos formulários.
+- `13.4` — 2026-09-25 — Empréstimos reconhecem pagamentos apenas após conciliação; schema `20007` mantém a migração segura e sinaliza vínculos pendentes legados para revisão.
+- `13.3` — 2026-09-25 — Spec de Objetivos v0.14 registra a rota de visão consolidada e o compartilhamento do snapshot do Portfólio para reduzir o tempo de abertura.
+- `13.2` — 2026-09-25 — Consultor distingue por moeda recursos reservados, dívidas e liquidez prevista; o destino de vencimentos considera faturas abertas e a sequência diária dos recebimentos/pagamentos. Guardrail permite análise educacional de quitação sem recomendar ativos específicos.
+- `13.1` — 2026-09-25 — Efeito Borboleta validado visualmente no Safari; Consultor passa a cruzar Objetivos, Empréstimos e faturas abertas nos cards de carteira e vencimentos.
+- `13.0` — 2026-09-25 — MVP de Empréstimos e Financiamentos aprovado; specs de Objetivos, Classificação e Empréstimos sincronizadas como implementadas; app atualizado para `2.1.0`.
+- `12.99` — 2026-09-25 — [[specs/efeito-borboleta]] e [[specs/instrucoes-app]] adicionam ajuda contextual específica aos estudos de pagamento adicional e plano por estratégia.
+- `12.98` — 2026-09-24 — [[specs/instrucoes-app]] documenta Objetivos e Empréstimos; título do módulo passa a ser **Empréstimos e Financiamentos** no menu e na tela.
+- `12.97` — 2026-09-24 — [[specs/instrucoes-app]] inclui orientação geral para Objetivos Financeiros e Empréstimos.
+- `12.96` — 2026-09-24 — [[specs/emprestimos-quitacao]] diferencia o ícone de Empréstimos do Portfólio com moeda, seta de pagamento e mão simplificada.
+- `12.95` — 2026-09-24 — [[specs/categorias-tags-gestao]] e [[specs/emprestimos-quitacao]] definem **Empréstimos e Financiamentos** com identidade estável, preservada ao renomear.
+- `12.94` — 2026-09-24 — [[specs/emprestimos-quitacao]] mostra a jornada de quitação em barra 100% preenchida pelos pagamentos, com total pago e parcelas no hover.
+- `12.93` — 2026-09-24 — [[specs/emprestimos-quitacao]] alinha o formulário de cadastro e suas ações ao padrão da aba Objetivos, abrindo-o no topo do painel.
+- `12.92` — 2026-09-24 — [[specs/emprestimos-quitacao]] simplifica associação pelo lançamento, recolhe o cadastro e adiciona evolução mensal de pagamentos e explicação ao arquivar.
+- `12.91` — 2026-09-24 — [[specs/efeito-borboleta]] reúne estudos de Receitas/Despesas e Empréstimos em abas; cadastro e acompanhamento das dívidas permanecem em Empréstimos.
+- `12.90` — 2026-09-24 — Portfólio identifica visualmente ativos vinculados a objetivos com uma bandeira compacta distinta do escudo da Reserva de Emergência.
+- `12.89` — 2026-09-24 — [[specs/alertas-cockpit]] v1.3 integra lembrete de vencimento de empréstimo à Central, com navegação para o novo módulo.
+
+- `12.88` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.19 aprovada para implementação; inicia persistência, rotas, tela Gestão → Empréstimos e simulação Price.
+
+- `12.87` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.18 adiciona lembrete de vencimento na Central e aviso de pagamento não registrado com revisão manual.
+- `12.86` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.17 invalida vínculos de pagamentos alterados e sinaliza revisão manual no empréstimo.
+- `12.85` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.16 oferece redução de prazo ou de parcela para amortização extraordinária.
+- `12.84` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.15 calcula automaticamente o compromisso nominal pelas parcelas restantes, com ajuste de última parcela.
+- `12.83` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.14 esclarece que prazo e pagamentos sem taxa ou principal não identificam juros e registra possível campo para saldo principal.
+- `12.82` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.13 torna obrigatória a quantidade de parcelas restantes e elimina a inferência do prazo.
+- `12.81` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.12 aceita taxa efetiva mensal ou CET efetivo anual com conversão equivalente para a simulação.
+- `12.80` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.11 mantém seguros e tarifas embutidos na parcela e identifica a projeção Price como estimativa simplificada.
+- `12.79` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.10 define compromisso nominal restante como saldo exibido e data da próxima parcela como início do cronograma.
+- `12.78` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.9 explicita as pendências sobre saldo-base, data-base e encargos das parcelas.
+- `12.77` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.8 mantém quitação dentro de Empréstimos e explicita o Efeito Borboleta como estudo visual sem ações.
+- `12.76` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.7 define taxa mensal como fonte de verdade e prazo informado como referência de consistência.
+- `12.75` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.6 exige tratamento independente por moeda, inclusive nas estratégias e nos vínculos a pagamentos.
+- `12.74` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.5 delimita o módulo a empréstimos e dívidas contratuais relevantes, excluindo compras parceladas de consumo.
+- `12.73` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.4 delimita a V1 ao sistema Price prefixado e explicita SAC e contratos indexados como fora de escopo.
+- `12.72` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.3 define cadastro do saldo atual, prestação, taxa mensal e prazo restante, exigindo taxa ou prazo no mínimo.
+- `12.71` — 2026-09-24 — [[specs/emprestimos-quitacao]] v0.2 define decomposição estimada de parcelas Price usando taxa mensal ou prazo restante junto do saldo e da prestação.
+- `12.70` — 2026-09-24 — Criado rascunho da spec [[specs/emprestimos-quitacao]] para cadastro manual, vinculação de pagamentos existentes e estratégias de quitação.
+- `12.69` — 2026-09-24 — Backup e ADR-0018 marcados como implementados após confirmação de que os testes foram concluídos.
+
+- `12.68` — 2026-09-24 — [[specs/open-finance]] v0.9 depreciada por ausência de provedor com onboarding adequado e por permanecer fora do escopo do produto.
+- `12.67` — 2026-09-24 — [[specs/classificacao-assistida]] v1.1 adiciona contexto de conta/cartão; [[arquitetura]] v4.12 documenta os parâmetros da rota.
+- `12.66` — 2026-09-24 — [[specs/classificacao-assistida]] v1.1 prioriza exemplos confirmados na mesma conta/cartão; [[arquitetura]] v4.11 sincronizada.
+- `12.65` — 2026-09-24 — [[specs/objetivos-financeiros]] v0.10 garante que a Reserva de Emergência carregue sem depender de objetivos cadastrados.
+- `12.64` — 2026-09-24 — [[specs/objetivos-financeiros]] v0.9 recolhe o formulário e o abre sob demanda pelo botão **+ Novo objetivo**, mantendo o fluxo de edição.
+- `12.63` — 2026-09-24 — [[specs/objetivos-financeiros]] v0.8 agrupa componentes da Reserva de Emergência por carteira, com subtotal e expansão sob demanda.
+- `12.62` — 2026-09-24 — [[specs/objetivos-financeiros]] v0.7 troca o roxo dos aportes futuros por azul claro via token `--chart-6`.
+- `12.61` — 2026-09-23 — [[specs/objetivos-financeiros]] v0.6 consolida vínculos por investimento, incorpora saldo atual do ativo ao objetivo e remove contas correntes das origens elegíveis.
+- `12.60` — 2026-09-23 — [[specs/objetivos-financeiros]] v0.5 porta objetivos, provisões, Reserva de Emergência e comparação gráfica de projeções para a arquitetura e os gráficos ApexCharts da V2.
 - `12.59` — 2026-09-18 — [[specs/investimentos-portfolio]] v2.65 consolida a consulta mensal de IPCA/IGP-M e diferencia competência ainda não publicada de indisponibilidade real do SGS.
 - `12.58` — 2026-09-11 — [[specs/investimentos-portfolio]] v2.64 melhora o espaçamento de quantidades longas e corrige a unidade exibida nos resgates do Histórico.
 - `12.57` — 2026-09-11 — [[specs/investimentos-portfolio]] v2.63 faz o resgate descontar atomicamente o valor bruto do valor manual e padroniza a exibição de cripto e stablecoins com oito casas.

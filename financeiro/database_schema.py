@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 BASELINE_SCHEMA_VERSION = 20000
-SCHEMA_VERSION = 20003
+SCHEMA_VERSION = 20012
 
 
 MIGRATIONS_SCHEMA_SQL = """
@@ -147,6 +147,7 @@ CREATE TABLE IF NOT EXISTS categories (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     group_type TEXT NOT NULL DEFAULT 'expense' CHECK (group_type IN ('income', 'expense', 'investment')),
+    system_key TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id, group_type, name)
 );
@@ -166,6 +167,25 @@ CREATE TABLE IF NOT EXISTS tags (
     name TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id, name)
+);
+"""
+
+IMPORT_ADJUSTMENTS_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS import_adjustments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    account_id INTEGER REFERENCES checking_accounts(id) ON DELETE CASCADE,
+    credit_card_id INTEGER REFERENCES credit_cards(id) ON DELETE CASCADE,
+    normalized_description TEXT NOT NULL,
+    normalized_corrected_description TEXT,
+    transaction_type TEXT NOT NULL CHECK (transaction_type IN ('income', 'expense')),
+    corrected_description TEXT NOT NULL,
+    category TEXT NOT NULL,
+    subcategory TEXT,
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK ((account_id IS NOT NULL AND credit_card_id IS NULL)
+        OR (account_id IS NULL AND credit_card_id IS NOT NULL))
 );
 """
 
@@ -403,6 +423,51 @@ CREATE TABLE IF NOT EXISTS spending_limits (
 """
 
 
+FINANCIAL_GOALS_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS financial_goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    objective_type TEXT NOT NULL CHECK (objective_type IN ('target', 'annual_provision', 'continuous_reserve')),
+    target_amount_cents INTEGER NOT NULL CHECK (target_amount_cents > 0),
+    target_date TEXT,
+    start_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'completed', 'archived')),
+    yield_mode TEXT NOT NULL DEFAULT 'none' CHECK (yield_mode IN ('none', 'cdi_percentage', 'custom_annual_rate')),
+    yield_percentage_micros INTEGER NOT NULL DEFAULT 100000000 CHECK (yield_percentage_micros >= 0),
+    tax_treatment TEXT NOT NULL DEFAULT 'conservative' CHECK (tax_treatment IN ('conservative', 'taxable', 'exempt')),
+    safety_margin_bps INTEGER NOT NULL DEFAULT 0 CHECK (safety_margin_bps BETWEEN 0 AND 10000),
+    preferred_contribution_day INTEGER CHECK (preferred_contribution_day BETWEEN 1 AND 28),
+    notes TEXT,
+    archived_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS financial_goal_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    goal_id INTEGER NOT NULL REFERENCES financial_goals(id) ON DELETE CASCADE,
+    movement_type TEXT NOT NULL CHECK (movement_type IN ('contribution', 'withdrawal', 'adjustment')),
+    amount_cents INTEGER NOT NULL,
+    movement_date TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS financial_goal_funding_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    goal_id INTEGER NOT NULL REFERENCES financial_goals(id) ON DELETE CASCADE,
+    source_type TEXT NOT NULL CHECK (source_type IN ('checking_account', 'investment_opening', 'investment_operation')),
+    source_id INTEGER NOT NULL,
+    asset_key TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, source_type, source_id)
+);
+"""
+
+
 CACHE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS quote_cache (
     cache_key TEXT PRIMARY KEY,
@@ -455,7 +520,7 @@ CREATE TABLE IF NOT EXISTS user_ai_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
-    provider TEXT NOT NULL DEFAULT 'custom' CHECK (provider IN ('openai', 'anthropic', 'google', 'custom', 'local')),
+    provider TEXT NOT NULL DEFAULT 'custom' CHECK (provider IN ('openai', 'anthropic', 'google', 'deepseek', 'custom', 'local')),
     base_url TEXT NOT NULL DEFAULT '',
     model TEXT NOT NULL DEFAULT '',
     auth_type TEXT NOT NULL DEFAULT 'bearer' CHECK (auth_type IN ('none', 'bearer')),
@@ -466,6 +531,22 @@ CREATE TABLE IF NOT EXISTS user_ai_settings (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_ai_provider_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    base_url TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    auth_type TEXT NOT NULL DEFAULT 'bearer' CHECK (auth_type IN ('none', 'bearer')),
+    timeout_seconds INTEGER NOT NULL DEFAULT 10 CHECK (timeout_seconds BETWEEN 1 AND 60),
+    temperature_micros INTEGER NOT NULL DEFAULT 200000 CHECK (temperature_micros BETWEEN 0 AND 2000000),
+    max_tokens INTEGER NOT NULL DEFAULT 700 CHECK (max_tokens BETWEEN 1 AND 4000),
+    secret_config_path TEXT NOT NULL DEFAULT 'secure_configs:ai',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, provider)
 );
 
 CREATE TABLE IF NOT EXISTS secure_configs (
@@ -499,12 +580,25 @@ CREATE TABLE IF NOT EXISTS backup_settings (
 
 
 CONSULTOR_TABLES_SQL = """
+CREATE TABLE IF NOT EXISTS ai_execution_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    execution_priority TEXT NOT NULL DEFAULT 'local_primeiro'
+        CHECK (execution_priority IN ('local_primeiro', 'remota_primeiro', 'somente_local', 'somente_remota')),
+    local_model_id TEXT NOT NULL DEFAULT 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+    data_access_consent INTEGER NOT NULL DEFAULT 0 CHECK (data_access_consent IN (0, 1)),
+    consented_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS consultor_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     consultor_enabled INTEGER NOT NULL DEFAULT 0 CHECK (consultor_enabled IN (0, 1)),
     investor_profile TEXT NOT NULL DEFAULT 'moderado' CHECK (investor_profile IN ('conservador', 'moderado', 'arrojado')),
     data_access_consent INTEGER NOT NULL DEFAULT 0 CHECK (data_access_consent IN (0, 1)),
+    execution_priority TEXT NOT NULL DEFAULT 'local_primeiro'
+        CHECK (execution_priority IN ('local_primeiro', 'remota_primeiro', 'somente_local', 'somente_remota')),
     consented_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -543,6 +637,103 @@ ON consultor_perfil_complementar (user_id);
 """
 
 
+LOANS_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS loans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    loan_type TEXT NOT NULL DEFAULT 'other',
+    amortization_system TEXT NOT NULL DEFAULT 'price',
+    currency TEXT NOT NULL DEFAULT 'BRL',
+    installment_cents INTEGER NOT NULL CHECK (installment_cents > 0),
+    remaining_installments INTEGER NOT NULL CHECK (remaining_installments >= 0),
+    remaining_commitment_cents INTEGER NOT NULL CHECK (remaining_commitment_cents >= 0),
+    monthly_rate_micros INTEGER,
+    annual_cet_micros INTEGER,
+    indexer TEXT NOT NULL DEFAULT 'none',
+    principal_balance_cents INTEGER,
+    principal_balance_date TEXT,
+    remuneratory_rate_micros INTEGER,
+    next_due_date TEXT NOT NULL,
+    review_required INTEGER NOT NULL DEFAULT 0 CHECK (review_required IN (0, 1)),
+    archived_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS loan_payment_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    valid INTEGER NOT NULL DEFAULT 1 CHECK (valid IN (0, 1)),
+    recognized INTEGER NOT NULL DEFAULT 0 CHECK (recognized IN (0, 1)),
+    linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, transaction_id)
+);
+"""
+
+LOANS_INDEXES_SQL = """
+CREATE INDEX IF NOT EXISTS idx_loans_user_active ON loans(user_id, archived_at, currency);
+CREATE INDEX IF NOT EXISTS idx_loan_payment_links_loan ON loan_payment_links(user_id, loan_id, valid);
+"""
+
+
+REVOLVING_LOANS_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS revolving_loans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    debt_type TEXT NOT NULL CHECK (debt_type IN ('overdraft', 'card_revolving')),
+    currency TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+    balance_date TEXT NOT NULL,
+    rate_micros INTEGER CHECK (rate_micros >= 0),
+    rate_period TEXT CHECK (rate_period IN ('daily', 'monthly')),
+    capitalization TEXT NOT NULL DEFAULT 'daily' CHECK (capitalization IN ('daily', 'monthly')),
+    source_card_id INTEGER REFERENCES credit_cards(id) ON DELETE SET NULL,
+    source_residual_transaction_id INTEGER REFERENCES credit_card_transactions(id) ON DELETE SET NULL,
+    review_required INTEGER NOT NULL DEFAULT 0 CHECK (review_required IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paid', 'swapped', 'archived')),
+    closure_reason TEXT CHECK (closure_reason IN ('paid', 'swapped')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK ((rate_micros IS NULL AND rate_period IS NULL) OR (rate_micros IS NOT NULL AND rate_period IS NOT NULL)),
+    CHECK ((debt_type = 'card_revolving' AND source_card_id IS NOT NULL) OR debt_type = 'overdraft')
+);
+CREATE TABLE IF NOT EXISTS revolving_loan_terms_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    revolving_loan_id INTEGER NOT NULL REFERENCES revolving_loans(id) ON DELETE CASCADE,
+    effective_date TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+    rate_micros INTEGER CHECK (rate_micros >= 0),
+    rate_period TEXT CHECK (rate_period IN ('daily', 'monthly')),
+    capitalization TEXT NOT NULL CHECK (capitalization IN ('daily', 'monthly')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS revolving_loan_payment_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    revolving_loan_id INTEGER NOT NULL REFERENCES revolving_loans(id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    valid INTEGER NOT NULL DEFAULT 1 CHECK (valid IN (0, 1)),
+    recognized INTEGER NOT NULL DEFAULT 0 CHECK (recognized IN (0, 1)),
+    linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, transaction_id)
+);
+"""
+
+REVOLVING_LOANS_INDEXES_SQL = """
+CREATE INDEX IF NOT EXISTS idx_revolving_loans_user_status ON revolving_loans(user_id, status, currency);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_revolving_loans_card_active ON revolving_loans(user_id, source_card_id)
+WHERE source_card_id IS NOT NULL AND status='active';
+CREATE INDEX IF NOT EXISTS idx_revolving_loan_terms_history_lookup
+ON revolving_loan_terms_history(user_id, revolving_loan_id, effective_date);
+CREATE INDEX IF NOT EXISTS idx_revolving_loan_payment_links_lookup
+ON revolving_loan_payment_links(user_id, revolving_loan_id, valid);
+"""
+
+
 NOTIFICATIONS_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS notification_reads (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -554,6 +745,22 @@ CREATE TABLE IF NOT EXISTS notification_reads (
 
 
 INDEX_SCHEMA_SQL = """
+CREATE INDEX IF NOT EXISTS idx_import_adjustments_account_corrected
+ON import_adjustments (user_id, account_id, normalized_corrected_description, transaction_type)
+WHERE account_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_import_adjustments_card_corrected
+ON import_adjustments (user_id, credit_card_id, normalized_corrected_description, transaction_type)
+WHERE credit_card_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_import_adjustments_account_source
+ON import_adjustments (user_id, account_id, normalized_description, transaction_type)
+WHERE account_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_import_adjustments_card_source
+ON import_adjustments (user_id, credit_card_id, normalized_description, transaction_type)
+WHERE credit_card_id IS NOT NULL;
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_spending_limits_category
 ON spending_limits (user_id, month, category_id)
 WHERE subcategory_id IS NULL;
@@ -561,6 +768,19 @@ WHERE subcategory_id IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_spending_limits_subcategory
 ON spending_limits (user_id, month, category_id, subcategory_id)
 WHERE subcategory_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_financial_goals_user_status
+ON financial_goals (user_id, status, target_date);
+
+CREATE INDEX IF NOT EXISTS idx_financial_goal_movements_goal_date
+ON financial_goal_movements (user_id, goal_id, movement_date DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_financial_goal_funding_goal
+ON financial_goal_funding_sources (user_id, goal_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_financial_goal_funding_asset
+ON financial_goal_funding_sources (user_id, asset_key)
+WHERE asset_key IS NOT NULL AND asset_key != '';
 
 CREATE INDEX IF NOT EXISTS idx_transactions_user_date
 ON transactions (user_id, date);
@@ -725,21 +945,27 @@ TABLES_BLOCKS = (
     ACCOUNTS_SCHEMA_SQL,
     CARDS_SCHEMA_SQL,
     CATEGORIES_SCHEMA_SQL,
+    IMPORT_ADJUSTMENTS_SCHEMA_SQL,
     TRANSACTIONS_SCHEMA_SQL,
     PORTFOLIO_SCHEMA_SQL,
     LIMITS_SCHEMA_SQL,
+    FINANCIAL_GOALS_SCHEMA_SQL,
     CACHE_SCHEMA_SQL,
     MARKET_CALENDAR_SCHEMA_SQL,
     AUDIT_SCHEMA_SQL,
     CONFIG_SCHEMA_SQL,
     CONSULTOR_TABLES_SQL,
     NOTIFICATIONS_SCHEMA_SQL,
+    LOANS_SCHEMA_SQL,
+    REVOLVING_LOANS_SCHEMA_SQL,
 )
 
 
 INDEXES_BLOCKS = (
     CONSULTOR_INDEXES_SQL,
     INDEX_SCHEMA_SQL,
+    LOANS_INDEXES_SQL,
+    REVOLVING_LOANS_INDEXES_SQL,
 )
 
 
@@ -767,4 +993,44 @@ def create_baseline_indexes(conn: sqlite3.Connection) -> None:
 def create_baseline_schema(conn: sqlite3.Connection) -> None:
     """Apply the canonical v2 baseline schema to an empty connection."""
     create_baseline_tables(conn)
+    ensure_import_adjustments_schema(conn)
+    ensure_consultor_settings_schema(conn)
+    ensure_ai_execution_settings_schema(conn)
     create_baseline_indexes(conn)
+
+
+def ensure_consultor_settings_schema(conn: sqlite3.Connection) -> None:
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(consultor_settings)").fetchall()}
+    if "execution_priority" not in columns:
+        conn.execute(
+            "ALTER TABLE consultor_settings ADD COLUMN execution_priority TEXT NOT NULL DEFAULT 'local_primeiro' "
+            "CHECK (execution_priority IN ('local_primeiro', 'remota_primeiro', 'somente_local', 'somente_remota'))"
+        )
+
+
+def ensure_ai_execution_settings_schema(conn: sqlite3.Connection) -> None:
+    """Preserva a preferência do Consultor ao migrá-la para a política compartilhada."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(ai_execution_settings)").fetchall()}
+    if "local_model_id" not in columns:
+        conn.execute(
+            "ALTER TABLE ai_execution_settings ADD COLUMN local_model_id TEXT NOT NULL "
+            "DEFAULT 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'"
+        )
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO ai_execution_settings (user_id, execution_priority, data_access_consent, consented_at)
+        SELECT user_id, execution_priority, data_access_consent, consented_at
+        FROM consultor_settings
+        """
+    )
+
+
+def ensure_import_adjustments_schema(conn: sqlite3.Connection) -> None:
+    columns = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(import_adjustments)").fetchall()
+    }
+    if "normalized_corrected_description" not in columns:
+        conn.execute(
+            "ALTER TABLE import_adjustments ADD COLUMN normalized_corrected_description TEXT",
+        )

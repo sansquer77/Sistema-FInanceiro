@@ -42,6 +42,12 @@ s.close()" 2>/dev/null || true)
   fi
 fi
 LOG_FILE="$PROJECT_DIR/data/server.log"
+FALLBACK_LOG_FILE="${TMPDIR:-/tmp}/sistema-financeiro-homologacao-server.log"
+if ( : >> "$LOG_FILE" ) 2>/dev/null; then
+  START_LOG_FILE="$LOG_FILE"
+else
+  START_LOG_FILE="$FALLBACK_LOG_FILE"
+fi
 
 mkdir -p "$PROJECT_DIR/data"
 
@@ -75,7 +81,7 @@ if ! is_available; then
   cd "$PROJECT_DIR" || exit 1
   APP_HOST="$APP_HOST" APP_PORT="$APP_PORT" APP_URL="$URL" \
     APP_ALLOWED_HOSTS="$APP_ALLOWED_HOSTS" APP_ALLOWED_ORIGINS="$APP_ALLOWED_ORIGINS" \
-    /usr/bin/nohup /usr/bin/python3 "$PROJECT_DIR/app.py" >> "$LOG_FILE" 2>&1 </dev/null &
+    /usr/bin/nohup /usr/local/bin/python3 "$PROJECT_DIR/app.py" >> "$START_LOG_FILE" 2>&1 </dev/null &
 
   i=0
   while [ "$i" -lt 40 ]; do

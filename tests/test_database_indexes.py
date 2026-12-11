@@ -109,6 +109,7 @@ class DatabaseIndexTest(unittest.TestCase):
 
         with get_connection() as conn:
             settings_columns = column_names(conn, "consultor_settings")
+            execution_columns = column_names(conn, "ai_execution_settings")
             analyses_columns = column_names(conn, "consultor_analyses")
             perfil_columns = column_names(conn, "consultor_perfil_complementar")
             analyses_indexes = index_names(conn, "consultor_analyses")
@@ -125,8 +126,21 @@ class DatabaseIndexTest(unittest.TestCase):
                 "consented_at",
                 "created_at",
                 "updated_at",
+                "execution_priority",
             },
             settings_columns,
+        )
+        self.assertEqual(
+            {
+                "user_id",
+                "execution_priority",
+                "local_model_id",
+                "data_access_consent",
+                "consented_at",
+                "created_at",
+                "updated_at",
+            },
+            execution_columns,
         )
         self.assertEqual(
             {
@@ -234,7 +248,7 @@ class DatabaseIndexTest(unittest.TestCase):
         self.assertEqual(perfil_count, 0)
 
     def test_initialize_database_creates_notification_reads_schema(self) -> None:
-        # spec: cockpit/alertas-cockpit v1.1 — critério 11
+        # spec: cockpit/alertas-cockpit v1.13 — critério 11
         initialize_database()
         initialize_database()
 
@@ -244,7 +258,7 @@ class DatabaseIndexTest(unittest.TestCase):
         self.assertEqual({"user_id", "notification_id", "seen_at"}, columns)
 
     def test_notification_reads_enforces_composite_pk_and_cascade(self) -> None:
-        # spec: cockpit/alertas-cockpit v1.1 — critério 11
+        # spec: cockpit/alertas-cockpit v1.13 — critério 11
         initialize_database()
 
         with get_connection() as conn:

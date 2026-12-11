@@ -221,6 +221,12 @@ class BruteForceProtectionTest(IsolatedDatabaseTest):
 
 
 class HttpCachingAndCompressionTest(unittest.TestCase):
+    def test_csp_allows_wasm_runtime_without_javascript_eval(self) -> None:
+        policy = app.SECURITY_HEADERS["Content-Security-Policy"]
+
+        self.assertIn("script-src 'self' 'wasm-unsafe-eval'", policy)
+        self.assertNotIn("'unsafe-eval'", policy)
+
     def test_send_json_gzips_large_payload_when_client_accepts_it(self) -> None:
         handler = object.__new__(app.AppHandler)
         handler.headers = {"Accept-Encoding": "br, gzip"}
@@ -236,6 +242,36 @@ class HttpCachingAndCompressionTest(unittest.TestCase):
         self.assertIn(mock.call("Vary", "Accept-Encoding"), header_calls)
         decompressed = gzip.decompress(handler.wfile.getvalue()).decode("utf-8")
         self.assertIn('"items"', decompressed)
+
+    def test_send_json_disables_caching_for_api_responses(self) -> None:
+        handler = object.__new__(app.AppHandler)
+        handler.headers = {}
+        handler.wfile = BytesIO()
+        handler.send_response = mock.Mock()
+        handler.send_header = mock.Mock()
+        handler.end_headers = mock.Mock()
+
+        handler.send_json({"user": {"id": 1}})
+
+        header_calls = handler.send_header.call_args_list
+        self.assertIn(mock.call("Cache-Control", "no-store"), header_calls)
+        self.assertIn(mock.call("Pragma", "no-cache"), header_calls)
+
+    def test_authenticated_import_template_download_disables_caching(self) -> None:
+        handler = object.__new__(app.AppHandler)
+        handler.path = "/api/import/template?target=account"
+        handler.wfile = BytesIO()
+        handler.send_response = mock.Mock()
+        handler.send_header = mock.Mock()
+        handler.end_headers = mock.Mock()
+        handler.require_user = mock.Mock(return_value={"id": 7})
+
+        with mock.patch("app.system_import_template", return_value=b"template"):
+            handler.handle_import_template_download()
+
+        header_calls = handler.send_header.call_args_list
+        self.assertIn(mock.call("Cache-Control", "no-store"), header_calls)
+        self.assertIn(mock.call("Pragma", "no-cache"), header_calls)
 
     def test_static_file_returns_not_modified_with_matching_etag(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -462,6 +498,68 @@ class IdorProtectionTest(IsolatedDatabaseTest):
         self.assertEqual(july_limits[0]["month"], "2026-07")
         self.assertEqual(july_limits[0]["limit_amount"], "750.00")
 
+    def test_editing_a_limit_in_a_later_month_preserves_the_historical_definition(self) -> None:
+        user = create_user("Alice", "alice@example.com", "strong-password")
+        category = create_category(user["id"], "Restaurantes", "expense")
+        original = create_spending_limit(user["id"], spending_limit_payload(category["id"]))
+
+        updated = update_spending_limit(user["id"], str(original["id"]), {
+            "month": "2026-07",
+            "category_id": str(category["id"]),
+            "limit_amount": "750,00",
+        })
+
+        self.assertEqual(updated["month"], "2026-07")
+        self.assertEqual(updated["limit_amount"], "750.00")
+        june_limits = list_spending_limits(user["id"], "2026-06")
+        july_limits = list_spending_limits(user["id"], "2026-07")
+        self.assertEqual([(row["month"], row["limit_amount"]) for row in june_limits], [("2026-06", "500.00")])
+        self.assertEqual([(row["month"], row["limit_amount"]) for row in july_limits], [("2026-07", "750.00")])
+
+    def test_editing_an_inherited_limit_does_not_overwrite_another_future_category_limit(self) -> None:
+        user = create_user("Alice", "alice@example.com", "strong-password")
+        food = create_category(user["id"], "Alimentacao", "expense")
+        travel = create_category(user["id"], "Viagem", "expense")
+        inherited = create_spending_limit(user["id"], {
+            "month": "2026-06", "category_id": str(food["id"]), "limit_amount": "500,00", "notes": "Comida",
+        })
+        existing_future = create_spending_limit(user["id"], {
+            "month": "2026-07", "category_id": str(travel["id"]), "limit_amount": "900,00", "notes": "Ferias",
+        })
+
+        with self.assertRaises(SpendingLimitError) as conflict:
+            update_spending_limit(user["id"], str(inherited["id"]), {
+                "month": "2026-07", "category_id": str(travel["id"]),
+                "limit_amount": "750,00", "notes": "Comida",
+            })
+
+        self.assertEqual(conflict.exception.status, HTTPStatus.CONFLICT)
+        july_limits = list_spending_limits(user["id"], "2026-07")
+        self.assertEqual(len(july_limits), 2)
+        travel_limit = next(row for row in july_limits if row["category_id"] == travel["id"])
+        self.assertEqual(travel_limit["id"], existing_future["id"])
+        self.assertEqual(travel_limit["limit_amount"], "900.00")
+        self.assertEqual(travel_limit["notes"], "Ferias")
+
+    def test_future_limit_definition_remains_effective_in_following_months(self) -> None:
+        user = create_user("Alice", "alice@example.com", "strong-password")
+        category = create_category(user["id"], "Restaurantes", "expense")
+        create_spending_limit(user["id"], {
+            "month": "2026-10",
+            "category_id": str(category["id"]),
+            "limit_amount": "500,00",
+        })
+        create_spending_limit(user["id"], {
+            "month": "2026-11",
+            "category_id": str(category["id"]),
+            "limit_amount": "750,00",
+        })
+
+        december_limits = list_spending_limits(user["id"], "2026-12")
+        january_limits = list_spending_limits(user["id"], "2027-01")
+        self.assertEqual([(row["month"], row["limit_amount"]) for row in december_limits], [("2026-11", "750.00")])
+        self.assertEqual([(row["month"], row["limit_amount"]) for row in january_limits], [("2026-11", "750.00")])
+
     def test_category_evolution_rejects_foreign_category(self) -> None:
         owner = create_user("Owner", "owner@example.com", "strong-password")
         attacker = create_user("Attacker", "attacker@example.com", "strong-password")
@@ -620,6 +718,48 @@ class IdorProtectionTest(IsolatedDatabaseTest):
         self.assertTrue(status["enabled"])
         self.assertFalse(status["has_api_key"])
 
+    def test_ai_provider_settings_are_isolated_and_switching_restores_previous_key(self) -> None:
+        owner = create_user("Owner", "providers@example.com", "strong-password")
+
+        save_ai_settings(owner["id"], {
+            "enabled": True,
+            "provider": "google",
+            "model": "gemini-test",
+            "api_key": "gemini-secret",
+        })
+        save_ai_settings(owner["id"], {
+            "enabled": True,
+            "provider": "deepseek",
+            "model": "deepseek-test",
+            "api_key": "deepseek-secret",
+        })
+
+        deepseek = load_ai_settings(owner["id"])
+        google_status = ai_settings_status(owner["id"], provider="google")
+        self.assertEqual(deepseek["provider"], "deepseek")
+        self.assertEqual(deepseek["api_key"], "deepseek-secret")
+        self.assertEqual(google_status["model"], "gemini-test")
+        self.assertTrue(google_status["has_api_key"])
+
+        save_ai_settings(owner["id"], {
+            "enabled": True,
+            "provider": "google",
+            "model": google_status["model"],
+            "api_key": "",
+        })
+        restored = load_ai_settings(owner["id"])
+        self.assertEqual(restored["provider"], "google")
+        self.assertEqual(restored["api_key"], "gemini-secret")
+        self.assertEqual(ai_settings_status(owner["id"], provider="deepseek")["model"], "deepseek-test")
+
+        with database.get_connection() as conn:
+            row = conn.execute(
+                "SELECT payload_enc FROM secure_configs WHERE user_id = ? AND config_type = 'ai'",
+                (owner["id"],),
+            ).fetchone()
+        self.assertNotIn("gemini-secret", row["payload_enc"])
+        self.assertNotIn("deepseek-secret", row["payload_enc"])
+
 
 class SessionCookieTest(unittest.TestCase):
     def test_session_cookie_is_httponly_samesite_and_not_secure_on_http(self) -> None:
@@ -717,7 +857,9 @@ class RequestSourceProtectionTest(unittest.TestCase):
             mock.patch.object(app, "PUBLIC_URL", "http://sistema-financeiro.localhost:8020"),
         ):
             self.assertIn("sistema-financeiro.localhost:8020", app.allowed_host_values())
+            self.assertIn("localhost:8020", app.allowed_host_values())
             self.assertIn("127.0.0.1:8020", app.allowed_host_values())
+            self.assertIn("http://localhost:8020", app.allowed_origin_values())
 
     def test_public_https_url_with_port_is_allowed_as_host_and_origin(self) -> None:
         handler = object.__new__(app.AppHandler)

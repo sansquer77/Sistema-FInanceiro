@@ -3,11 +3,13 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import logging
 import mimetypes
 import os
 import re
 import sqlite3
 import sys
+import traceback
 from datetime import date, timedelta
 from email.utils import formatdate, parsedate_to_datetime
 from http import HTTPStatus
@@ -30,9 +32,15 @@ from financeiro.cockpit import cockpit_payload
 from financeiro.cockpit import build_cockpit_summary
 from financeiro.cockpit_notifications import build_cockpit_notifications, mark_informational_seen
 from financeiro.open_debts import get_open_debts
+from financeiro.loans import LoanError, archive_loan, create_loan, delete_loan, link_payment, list_loans, project_full_payoff, project_indexed_payment_plan, project_payment_plan, project_payoff_strategy, project_payoff_vs_cdi, update_loan
+from financeiro.revolving_loans import (RevolvingLoanError, close_revolving_loan_with_conn,
+    create_revolving_loan_with_conn, list_revolving_loans, simulate_revolving_repayment,
+    update_revolving_loan_with_conn)
+from financeiro.operation_logs import create_operation_log_with_conn
 from financeiro.global_search import GlobalSearchError, search_global
 from financeiro.reports import build_statement_report, build_evolution_presentation, build_report_overview
 from financeiro.auth import (
+    AuthError,
     clear_user_launches,
     create_public_user,
     create_session,
@@ -44,6 +52,7 @@ from financeiro.auth import (
     reset_password,
     update_user_email,
     update_user_password,
+    verify_current_password,
 )
 from financeiro.balance_projections import build_balance_projection, build_currency_totals_for_user
 from financeiro.backup_service import run_scheduled_backup_if_due
@@ -83,6 +92,8 @@ from financeiro.consultor import (
     delete_complementary_profile,
     delete_consultor_history,
     execute_consultor_analysis,
+    prepare_local_analysis,
+    complete_local_analysis,
     get_complementary_profile,
     get_consultor_settings,
     list_analysis_cards,
@@ -109,15 +120,39 @@ from financeiro.credit_cards import (
     update_credit_card_transaction,
     update_credit_card,
 )
-from financeiro.database import DB_PATH, get_connection, initialize_database
+from financeiro.database import DB_PATH, begin_immediate, get_connection, initialize_database
 from financeiro.market_calendar import refresh_anbima_calendar_if_due
-from financeiro.ai_summary import ai_summary_enabled, generate_ai_summary
+from financeiro.ai_summary import ai_summary_enabled, generate_ai_summary, prepare_local_summary
+from financeiro.ai_execution import AIExecutionError, get_ai_execution_settings, save_ai_execution_settings
 from financeiro.financial_health import (
     FinancialHealthError,
     calculate_financial_health_score,
     calculate_financial_health_score_history,
 )
-from financeiro.imports import import_legacy_transactions, import_system_template, system_import_template
+from financeiro.financial_goals import (
+    FinancialGoalError,
+    archive_financial_goal,
+    available_funding_sources,
+    create_financial_goal,
+    create_goal_movement,
+    emergency_reserve_summary,
+    financial_goals_overview,
+    link_goal_funding_source,
+    list_financial_goals,
+    list_goal_funding_sources,
+    list_goal_movements,
+    reset_annual_provision,
+    unlink_goal_funding_source,
+    update_financial_goal,
+)
+from financeiro.imports import (
+    check_import_duplicates,
+    import_legacy_transactions,
+    import_system_template,
+    preview_legacy_transactions,
+    preview_system_template,
+    system_import_template,
+)
 from financeiro.http_routes import dispatch_route
 from financeiro.operation_logs import create_operation_log, get_operation_log, list_operation_logs
 from financeiro.portfolio import close_position, create_opening_position, current_portfolio_positions, delete_opening_position, delete_position_value_override, fetch_fund_quote_for_user, get_portfolio, get_portfolio_events, get_portfolio_returns, redeem_position, save_allocation_goals, update_opening_position, update_position_value_override
@@ -159,31 +194,27 @@ WEB_ROOT = ROOT / "web"
 HOST = os.environ.get("APP_HOST", "127.0.0.1")
 PORT = int(os.environ.get("APP_PORT", "8010"))
 PUBLIC_URL = os.environ.get("APP_URL", f"http://sistema-financeiro.localhost:{PORT}")
-LOCAL_ALLOWED_HOSTS = frozenset({"sistema-financeiro.localhost", "127.0.0.1"})
-DEFAULT_ALLOWED_HOSTS = frozenset({
-    "sistema-financeiro.net",
-    "sistema-financeiro.net:8030",
-    "192.168.1.212",
-    "192.168.1.212:8030",
-})
-DEFAULT_ALLOWED_ORIGINS = frozenset({
-    "http://sistema-financeiro.localhost:8010",
-    "https://sistema-financeiro.net:8030",
-    "http://sistema-financeiro.net:8030",
-    "https://192.168.1.212:8030",
-    "http://192.168.1.212:8030",
-})
+LOCAL_ALLOWED_HOSTS = frozenset({"sistema-financeiro.localhost", "localhost", "127.0.0.1"})
+# spec: distribuicao/distribuição v2.11 — critérios 3, 18 e 24
+# Non-local hosts/origins belong to the operator's runtime configuration. Keeping
+# only the local defaults prevents a packaged copy from inheriting another LAN.
+DEFAULT_ALLOWED_HOSTS = frozenset()
+DEFAULT_ALLOWED_ORIGINS = frozenset()
 MAX_JSON_BODY_BYTES = 1 * 1024 * 1024
 GZIP_MIN_BYTES = 1024
 SESSION_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
 SECURITY_HEADERS = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
     "Content-Security-Policy": (
         "default-src 'self'; "
-        "script-src 'self' https://cdnjs.buymeacoffee.com 'sha256-7eeb3904b2089033e0669fa55596d106417dfbc163981cd0e15665e2393faaa9'; "
+        # spec: seguranca/seguranca-autenticacao v1.8 — critério de WebAssembly local
+        # WebLLM compila o runtime WASM no navegador; esta exceção não habilita eval JavaScript.
+        "script-src 'self' 'wasm-unsafe-eval' https://cdnjs.buymeacoffee.com; worker-src 'self' blob:; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob: https://cdn.buymeacoffee.com; "
         "font-src 'self' data:; "
-        "connect-src 'self'; "
+        "connect-src 'self' https://huggingface.co https://*.hf.co https://raw.githubusercontent.com; "
         "base-uri 'self'; "
         "form-action 'self'; "
         "frame-ancestors 'none'; "
@@ -193,6 +224,7 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "same-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
+LOGGER = logging.getLogger("sistema_financeiro")
 
 
 def normalize_netloc(value: str) -> str:
@@ -547,7 +579,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json(payload)
 
     def handle_cockpit_notifications(self) -> None:
-        # spec: cockpit/alertas-cockpit v1.2 — critérios 5, 6, 10 e 11
+        # spec: cockpit/alertas-cockpit v1.13 — critérios 5, 6, 10 e 11
         if not self.validate_read_source():
             return
         user = self.require_user()
@@ -560,7 +592,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json(build_cockpit_notifications(user["id"], portfolio_events=portfolio_events))
 
     def handle_mark_cockpit_notifications_seen(self) -> None:
-        # spec: cockpit/alertas-cockpit v1.1 — critérios 6 e 11
+        # spec: cockpit/alertas-cockpit v1.13 — critérios 6 e 11
         user = self.require_user()
         payload = self.read_json()
         notification_ids = payload.get("notification_ids") if isinstance(payload, dict) else None
@@ -601,7 +633,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_json({"error": exc.message}, exc.status)
 
     def handle_financial_health_trends(self) -> None:
-        # spec: tendencias-saude-financeira v2.22 — critérios 1, 3, 4, 5, 6, 7, 13, 17, 25, 26, 27 e 28
+        # spec: tendencias-saude-financeira v2.26 — critérios 1, 3, 4, 5, 6, 7, 13, 17, 25, 26, 27 e 28
         if not self.validate_read_source():
             return
         user = self.require_user()
@@ -609,26 +641,42 @@ class AppHandler(BaseHTTPRequestHandler):
         month = (query.get("month") or [date.today().strftime("%Y-%m")])[0]
         try:
             payload = calculate_trends(user["id"], month)
+            execution = get_ai_execution_settings(user["id"])
             payload["ia_ativa"] = ai_summary_enabled(user["id"])
+            payload["ia_execution"] = execution
             self.send_json(payload)
         except TrendsError as exc:
             self.send_json({"error": exc.message}, exc.status)
 
     def handle_ai_settings_status(self) -> None:
-        # spec: tendencias-saude-financeira v2.22 — critérios 17, 18 e 19
+        # spec: tendencias-saude-financeira v2.26 — critérios 17, 18 e 19
         if not self.validate_read_source():
             return
         user = self.require_user()
-        self.send_json(ai_settings_status(user["id"]))
+        query = parse_qs(urlsplit(self.path).query)
+        provider = (query.get("provider") or [None])[0]
+        self.send_json(ai_settings_status(user["id"], provider=provider))
 
     def handle_save_ai_settings(self) -> None:
-        # spec: tendencias-saude-financeira v2.22 — critérios 17, 18, 19, 21, 23, 27 e 28
+        # spec: tendencias-saude-financeira v2.26 — critérios 17, 18, 19, 21, 23, 27 e 28
         user = self.require_user()
         data = self.read_json()
         try:
             self.send_json(save_ai_settings(user["id"], data))
         except SecureConfigError as exc:
             self.send_json({"error": str(exc) or "Configuracao de IA invalida."}, HTTPStatus.BAD_REQUEST)
+
+    def handle_ai_execution_settings(self) -> None:
+        if not self.validate_read_source():
+            return
+        self.send_json(get_ai_execution_settings(self.require_user()["id"]))
+
+    def handle_save_ai_execution_settings(self) -> None:
+        user = self.require_user()
+        try:
+            self.send_json(save_ai_execution_settings(user["id"], self.read_json()))
+        except AIExecutionError as exc:
+            self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
     def handle_mais_retorno_config_status(self) -> None:
         # spec: preferencias-abas v0.8 — critérios 6 e 8
@@ -705,7 +753,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
     def handle_ai_summary(self) -> None:
-        # spec: tendencias-saude-financeira v2.22 — critérios 12, 13, 14, 16 e 17
+        # spec: tendencias-saude-financeira v2.26 — critérios 12, 13, 14, 16 e 17
         user = self.require_user()
         data = self.read_json()
         month = data.get("month") or date.today().strftime("%Y-%m")
@@ -719,10 +767,20 @@ class AppHandler(BaseHTTPRequestHandler):
             "resumo_ia": summary,
             "resumo_local": trends["resumo_local"],
             "ia_usada": summary is not None,
+            "ia_origem": "remota" if summary is not None else "deterministica",
         })
 
+    def handle_prepare_local_ai_summary(self) -> None:
+        user = self.require_user()
+        data = self.read_json()
+        month = data.get("month") or date.today().strftime("%Y-%m")
+        try:
+            self.send_json(prepare_local_summary(user["id"], calculate_trends(user["id"], month)))
+        except TrendsError as exc:
+            self.send_json({"error": exc.message}, exc.status)
+
     def handle_consultor_config(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 1, 2, 3, 25, 26 e 32
+        # spec: consultor/consultor v2.13 - criterios 1, 2, 3, 25, 26 e 32
         if not self.validate_read_source():
             return
         user = self.require_user()
@@ -731,7 +789,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json(payload)
 
     def handle_save_consultor_config(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 1, 2, 3, 25, 26 e 32
+        # spec: consultor/consultor v2.13 - criterios 1, 2, 3, 25, 26 e 32
         user = self.require_user()
         try:
             self.send_json(save_consultor_settings(user["id"], self.read_json()))
@@ -739,14 +797,14 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_consultor_error(exc)
 
     def handle_consultor_complementary_profile(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 22, 23, 24, 25 e 33
+        # spec: consultor/consultor v2.13 - criterios 22, 23, 24, 25 e 33
         if not self.validate_read_source():
             return
         user = self.require_user()
         self.send_json(get_complementary_profile(user["id"]))
 
     def handle_save_consultor_complementary_profile(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 22, 23, 24, 25 e 33
+        # spec: consultor/consultor v2.13 - criterios 22, 23, 24, 25 e 33
         user = self.require_user()
         try:
             self.send_json(save_complementary_profile(user["id"], self.read_json()))
@@ -754,29 +812,68 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_consultor_error(exc)
 
     def handle_delete_consultor_complementary_profile(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 22, 23, 24, 25 e 33
+        # spec: consultor/consultor v2.13 - criterios 22, 23, 24, 25 e 33
         user = self.require_user()
         self.send_json({"deleted": delete_complementary_profile(user["id"])})
 
     def handle_consultor_analyze(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 7, 10, 13, 27, 29, 30, 31 e 34
+        # spec: consultor/consultor v2.13 - criterios 7, 10, 13, 27, 29, 30, 31 e 34
         user = self.require_user()
         data = self.read_json()
+        failure_stage = "portfolio_positions"
         try:
             # Otimização: calcula o portfólio uma única vez por requisição.
             positions = current_portfolio_positions(user["id"], force_refresh=False)
-            self.send_json(execute_consultor_analysis(
+            failure_stage = "consultor_execution"
+            result = execute_consultor_analysis(
                 user["id"],
                 data.get("analysis_id"),
                 month=data.get("month"),
                 period_window=data.get("period_window"),
                 portfolio_positions=positions,
-            ), status=HTTPStatus.CREATED)
+            )
+            failure_stage = "response_serialization"
+            self.send_json(result, status=HTTPStatus.CREATED)
+        except ConsultorError as exc:
+            self.send_consultor_error(exc)
+        except Exception as exc:
+            # spec: consultor/consultor v2.13 — falha remota não expõe detalhes internos
+            # O contexto e a configuração segura podem falhar antes do adaptador do provedor.
+            # Registra-se estágio e locais dos frames, nunca mensagem, prompt ou dados do usuário.
+            traceback_locations = " > ".join(
+                f"{Path(frame.filename).name}:{frame.lineno}:{frame.name}"
+                for frame in traceback.extract_tb(exc.__traceback__)[-8:]
+            )
+            LOGGER.error(
+                "consultor analysis failed route=%s stage=%s error_type=%s traceback=%s",
+                urlsplit(self.path).path,
+                failure_stage,
+                type(exc).__name__,
+                traceback_locations,
+            )
+            self.send_consultor_error(ConsultorError("O Consultor esta indisponivel no momento."))
+
+    def handle_prepare_local_consultor_analysis(self) -> None:
+        user = self.require_user()
+        data = self.read_json()
+        try:
+            positions = current_portfolio_positions(user["id"], force_refresh=False)
+            self.send_json(prepare_local_analysis(user["id"], data.get("analysis_id"),
+                period_window=data.get("period_window"), portfolio_positions=positions))
+        except ConsultorError as exc:
+            self.send_consultor_error(exc)
+
+    def handle_complete_local_consultor_analysis(self) -> None:
+        user = self.require_user()
+        data = self.read_json()
+        try:
+            self.send_json(complete_local_analysis(user["id"], data.get("analysis_id"), data.get("output"),
+                period_window=data.get("period_window")), status=HTTPStatus.CREATED)
         except ConsultorError as exc:
             self.send_consultor_error(exc)
 
     def handle_consultor_history(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 16, 17 e 30
+        # spec: consultor/consultor v2.13 - criterios 16, 17 e 30
         if not self.validate_read_source():
             return
         user = self.require_user()
@@ -788,7 +885,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json({"history": list_consultor_history(user["id"], limit=limit)})
 
     def handle_delete_consultor_history(self) -> None:
-        # spec: consultor/consultor v1.7 - criterios 16, 17 e 30
+        # spec: consultor/consultor v2.13 - criterios 16, 17 e 30
         user = self.require_user()
         self.send_json({"deleted": delete_consultor_history(user["id"])})
 
@@ -820,7 +917,9 @@ class AppHandler(BaseHTTPRequestHandler):
         query = parse_qs(urlsplit(self.path).query)
         description = (query.get("description") or [""])[0]
         group_type = (query.get("group_type") or [""])[0]
-        self.send_json(get_classification_suggestion(user["id"], description, group_type))
+        source = (query.get("source") or [None])[0]
+        source_id = (query.get("source_id") or [None])[0]
+        self.send_json(get_classification_suggestion(user["id"], description, group_type, source, source_id))
 
     def handle_list_categories(self) -> None:
         user = self.require_user()
@@ -875,6 +974,312 @@ class AppHandler(BaseHTTPRequestHandler):
         query = parse_qs(urlsplit(self.path).query)
         month = (query.get("month") or [None])[0]
         self.send_json({"limits": list_spending_limits_with_consumption(user["id"], month)})
+
+    def handle_list_financial_goals(self) -> None:
+        user = self.require_user()
+        query = parse_qs(urlsplit(self.path).query)
+        include_archived = (query.get("include_archived") or [""])[0].lower() in {"1", "true", "yes", "sim"}
+        self.send_json({"goals": list_financial_goals(user["id"], include_archived=include_archived)})
+
+    def handle_list_loans(self) -> None:
+        user = self.require_user()
+        query = parse_qs(urlsplit(self.path).query)
+        include_archived = (query.get("include_archived") or [""])[0].lower() in {"1", "true", "yes", "sim"}
+        self.send_json({"loans": list_loans(user["id"], include_archived=include_archived)})
+
+    def handle_list_revolving_loans(self) -> None:
+        user = self.require_user()
+        self.send_json({"revolving_loans": list_revolving_loans(user["id"])})
+
+    def handle_simulate_revolving_loan(self) -> None:
+        user = self.require_user()
+        try:
+            from financeiro.accounts import money_to_cents
+            data = self.read_json()
+            loan_id = int(data.get("revolving_loan_id") or 0)
+            loan = next((item for item in list_revolving_loans(user["id"])
+                         if int(item["id"]) == loan_id and item["status"] == "active"), None)
+            if not loan:
+                raise RevolvingLoanError("Dívida rotativa ativa não encontrada.", HTTPStatus.NOT_FOUND)
+            price_principal = str(data.get("price_principal") or "").strip()
+            price_rate = str(data.get("price_rate_percent") or "").strip()
+            price_term = str(data.get("price_installments") or "").strip()
+            result = simulate_revolving_repayment(
+                loan,
+                money_to_cents(data.get("monthly_payment")),
+                str(data.get("first_payment_date") or ""),
+                money_to_cents(data.get("extraordinary_payment") or 0),
+                str(data.get("extraordinary_payment_date") or "") or None,
+                money_to_cents(price_principal) if price_principal else None,
+                round(float(price_rate.replace(",", ".")) * 10_000) if price_rate else None,
+                int(price_term) if price_term else None,
+            )
+        except RevolvingLoanError as exc:
+            self.send_json({"error": str(exc)}, exc.status)
+            return
+        except (TypeError, ValueError, OverflowError):
+            self.send_json({"error": "Confira pagamentos, datas e condições da proposta Price."}, HTTPStatus.BAD_REQUEST)
+            return
+        self.send_json({"result": result})
+
+    def handle_create_revolving_loan(self) -> None:
+        user = self.require_user()
+        try:
+            data = self.read_json()
+            with get_connection() as conn:
+                begin_immediate(conn)
+                loan = create_revolving_loan_with_conn(conn, user["id"], data)
+                create_operation_log_with_conn(
+                    conn, user["id"], module="loans", operation_type="create",
+                    entity_type="revolving_loan", description="Dívida rotativa cadastrada para monitoramento",
+                    entity_id=loan["id"], metadata={"currency": loan["currency"], "debt_type": loan["debt_type"]},
+                )
+        except RevolvingLoanError as exc:
+            self.send_json({"error": str(exc)}, exc.status)
+            return
+        self.send_json({"revolving_loan": loan}, status=HTTPStatus.CREATED)
+
+    def handle_update_revolving_loan(self) -> None:
+        user = self.require_user()
+        try:
+            loan_id = int(self.route_path().split("/")[-1])
+            data = self.read_json()
+            with get_connection() as conn:
+                begin_immediate(conn)
+                loan = update_revolving_loan_with_conn(conn, user["id"], loan_id, data)
+                create_operation_log_with_conn(
+                    conn, user["id"], module="loans", operation_type="update",
+                    entity_type="revolving_loan", description="Premissas de dívida rotativa revisadas",
+                    entity_id=loan_id, metadata={"currency": loan["currency"], "debt_type": loan["debt_type"]},
+                )
+        except (RevolvingLoanError, TypeError, ValueError) as exc:
+            self.send_json({"error": str(exc)}, getattr(exc, "status", HTTPStatus.BAD_REQUEST))
+            return
+        self.send_json({"revolving_loan": loan})
+
+    def handle_close_revolving_loan(self) -> None:
+        user = self.require_user()
+        try:
+            loan_id = int(self.route_path().split("/")[-2])
+            data = self.read_json()
+            resolution = str(data.get("resolution") or "")
+            with get_connection() as conn:
+                begin_immediate(conn)
+                close_revolving_loan_with_conn(conn, user["id"], loan_id, resolution)
+                create_operation_log_with_conn(
+                    conn, user["id"], module="loans", operation_type="close",
+                    entity_type="revolving_loan", description="Acompanhamento de dívida rotativa encerrado",
+                    entity_id=loan_id, metadata={"resolution": resolution},
+                )
+        except (RevolvingLoanError, TypeError, ValueError) as exc:
+            self.send_json({"error": str(exc)}, getattr(exc, "status", HTTPStatus.BAD_REQUEST))
+            return
+        self.send_json({"ok": True})
+
+    def handle_create_loan(self) -> None:
+        user = self.require_user()
+        try:
+            loan = create_loan(user["id"], self.read_json())
+        except LoanError as exc:
+            self.send_json({"error": str(exc)}, exc.status)
+            return
+        self.record_operation(user["id"], "loans", "create", "loan", "Empréstimo criado", loan["id"])
+        self.send_json({"loan": loan}, status=HTTPStatus.CREATED)
+
+    def handle_simulate_loan(self) -> None:
+        user = self.require_user()
+        data = self.read_json()
+        try:
+            from financeiro.accounts import money_to_cents
+            loan_id = int(data.get("loan_id") or 0)
+            loan = next((item for item in list_loans(user["id"]) if int(item["id"]) == loan_id), None) if loan_id else None
+            if loan_id and not loan:
+                raise LoanError("Empréstimo não encontrado.", HTTPStatus.NOT_FOUND)
+            if not loan_id and str(data.get("indexer") or "none").upper() not in {"NONE", ""}:
+                raise LoanError("Selecione um contrato indexado cadastrado para executar a simulação.")
+            study_type = str(data.get("study_type") or "amortize")
+            if study_type not in {"payoff", "amortize"}:
+                raise ValueError("Tipo de estudo inválido.")
+            if study_type == "payoff":
+                if not loan:
+                    raise LoanError("Selecione um contrato salvo para estudar a quitação.")
+                result = project_full_payoff(loan)
+            else:
+                extra_cents = money_to_cents(data.get("extra_monthly_payment") or 0)
+                extraordinary_cents = money_to_cents(data.get("extraordinary_payment") or 0)
+                if loan and str(loan.get("indexer") or "none") != "none":
+                    result = project_indexed_payment_plan(
+                        loan,
+                        extra_cents,
+                        extraordinary_cents,
+                        str(data.get("amortization_mode") or "reduce_term"),
+                    )
+                else:
+                    installment_cents = int(data.get("installment_cents")) if data.get("installment_cents") is not None else money_to_cents(data.get("installment_amount"))
+                    count = int(data.get("remaining_installments"))
+                    rate_micros = data.get("monthly_rate_micros")
+                    if installment_cents <= 0 or count < 1 or extra_cents < 0 or extraordinary_cents < 0:
+                        raise ValueError("Valores da simulação inválidos.")
+                    result = project_payment_plan(installment_cents, count, int(rate_micros) if rate_micros not in (None, "") else None, extra_cents, extraordinary_cents, str(data.get("amortization_mode") or "reduce_term"), str(data.get("amortization_system") or "price"))
+                result["study_type"] = study_type
+            compare_cdi = study_type != "payoff" and data.get("compare_cdi") in (True, 1, "1", "true", "on")
+            if compare_cdi:
+                if not loan:
+                    result["cdi_comparison"] = {"available": False, "message": "Selecione um contrato salvo para comparar com o CDI."}
+                elif str(loan.get("indexer") or "none").lower() in {"none", ""} and loan.get("monthly_rate_micros") is None:
+                    result["cdi_comparison"] = {"available": False, "message": "Informe e salve a taxa do contrato antes de comparar com o CDI."}
+                else:
+                    result["cdi_comparison"] = project_payoff_vs_cdi(result, extra_cents, extraordinary_cents)
+        except LoanError as exc:
+            self.send_json({"error": str(exc)}, exc.status)
+            return
+        except (TypeError, ValueError, OverflowError):
+            self.send_json({"error": "Confira os dados da simulação."}, HTTPStatus.BAD_REQUEST)
+            return
+        self.send_json({"result": result})
+
+    def handle_simulate_loan_strategy(self) -> None:
+        user = self.require_user()
+        try:
+            from financeiro.accounts import money_to_cents
+            data = self.read_json()
+            currency = str(data.get("currency") or "").upper()
+            group = [loan for loan in list_loans(user["id"]) if loan["currency"] == currency and loan["remaining_installments"] > 0]
+            revolving_group = [loan for loan in list_revolving_loans(user["id"])
+                               if loan["currency"] == currency and loan["status"] == "active"]
+            result = project_payoff_strategy(group, str(data.get("strategy") or ""), money_to_cents(data.get("monthly_budget") or 0), revolving_group)
+        except (LoanError, RevolvingLoanError) as exc:
+            self.send_json({"error": str(exc)}, exc.status)
+            return
+        except (TypeError, ValueError, OverflowError):
+            self.send_json({"error": "Confira a moeda e o orçamento mensal."}, HTTPStatus.BAD_REQUEST)
+            return
+        self.send_json({"result": result})
+
+    def handle_update_loan(self) -> None:
+        user = self.require_user()
+        try:
+            loan_id = int(self.route_path().split("/")[-1])
+            loan = update_loan(user["id"], loan_id, self.read_json())
+        except (LoanError, TypeError, ValueError) as exc:
+            self.send_json({"error": str(exc)}, getattr(exc, "status", HTTPStatus.BAD_REQUEST))
+            return
+        self.record_operation(user["id"], "loans", "update", "loan", "Empréstimo atualizado", loan_id)
+        self.send_json({"loan": loan})
+
+    def handle_link_loan_payment(self) -> None:
+        user = self.require_user()
+        try:
+            loan_id = int(self.route_path().split("/")[-2])
+            data = self.read_json()
+            transaction_id = int(data.get("transaction_id"))
+            link_payment(user["id"], loan_id, transaction_id)
+        except (LoanError, TypeError, ValueError) as exc:
+            self.send_json({"error": str(exc)}, getattr(exc, "status", HTTPStatus.BAD_REQUEST))
+            return
+        self.record_operation(user["id"], "loans", "create", "loan_payment", "Pagamento associado ao empréstimo", transaction_id, metadata={"loan_id": loan_id})
+        self.send_json({"ok": True}, status=HTTPStatus.CREATED)
+
+    def handle_loan_delete_route(self) -> None:
+        user = self.require_user()
+        try:
+            loan_id = int(self.route_path().split("/")[-1])
+            data = self.read_json()
+            verify_current_password(user["id"], str(data.get("current_password") or ""))
+            delete_loan(user["id"], loan_id)
+        except (LoanError, TypeError, ValueError) as exc:
+            self.send_json({"error": str(exc)}, getattr(exc, "status", HTTPStatus.BAD_REQUEST))
+            return
+        except AuthError as exc:
+            self.send_json({"error": str(exc)}, exc.status)
+            return
+        self.record_operation(user["id"], "loans", "delete", "loan", "Contrato de empréstimo excluído; lançamentos preservados", loan_id)
+        self.send_json({"ok": True})
+
+    def handle_loan_archive_route(self) -> None:
+        user = self.require_user()
+        try:
+            loan_id = int(self.route_path().split("/")[-2])
+            archive_loan(user["id"], loan_id)
+        except (LoanError, TypeError, ValueError) as exc:
+            self.send_json({"error": str(exc)}, getattr(exc, "status", HTTPStatus.BAD_REQUEST))
+            return
+        self.record_operation(user["id"], "loans", "archive", "loan", "Empréstimo arquivado", loan_id)
+        self.send_json({"ok": True})
+
+    def handle_emergency_reserve_summary(self) -> None:
+        user = self.require_user()
+        self.send_json({"emergency_reserve": emergency_reserve_summary(user["id"])})
+
+    def handle_financial_goals_overview(self) -> None:
+        user = self.require_user()
+        self.send_json(financial_goals_overview(user["id"]))
+
+    def handle_list_goal_movements(self) -> None:
+        user = self.require_user()
+        goal_id = self.route_path().split("/")[-2]
+        self.send_json({"movements": list_goal_movements(user["id"], goal_id)})
+
+    def handle_available_goal_funding_sources(self) -> None:
+        user = self.require_user()
+        self.send_json({"funding_options": available_funding_sources(user["id"])})
+
+    def handle_list_goal_funding_sources(self) -> None:
+        user = self.require_user()
+        goal_id = self.route_path().split("/")[-2]
+        self.send_json({"funding_sources": list_goal_funding_sources(user["id"], goal_id)})
+
+    def handle_create_financial_goal(self) -> None:
+        user = self.require_user()
+        goal = create_financial_goal(user["id"], self.read_json())
+        self.record_operation(user["id"], "financial_goals", "create", "financial_goal", "Objetivo financeiro criado", goal["id"])
+        self.send_json({"goal": goal}, status=HTTPStatus.CREATED)
+
+    def handle_update_financial_goal(self) -> None:
+        user = self.require_user()
+        goal_id = self.route_path().rsplit("/", 1)[-1]
+        goal = update_financial_goal(user["id"], goal_id, self.read_json())
+        self.record_operation(user["id"], "financial_goals", "update", "financial_goal", "Objetivo financeiro atualizado", goal_id)
+        self.send_json({"goal": goal})
+
+    def handle_create_goal_movement(self) -> None:
+        user = self.require_user()
+        goal_id = self.route_path().split("/")[-2]
+        movement = create_goal_movement(user["id"], goal_id, self.read_json())
+        self.record_operation(user["id"], "financial_goals", "create", "financial_goal_movement", "Movimentacao de objetivo registrada", movement["id"], metadata={"goal_id": goal_id, "movement_type": movement.get("movement_type")})
+        self.send_json({"movement": movement}, status=HTTPStatus.CREATED)
+
+    def handle_reset_annual_provision(self) -> None:
+        user = self.require_user()
+        goal_id = self.route_path().split("/")[-2]
+        try:
+            result = reset_annual_provision(user["id"], goal_id)
+        except FinancialGoalError as exc:
+            self.send_json({"error": exc.message}, exc.status)
+            return
+        self.send_json(result)
+
+    def handle_link_goal_funding_source(self) -> None:
+        user = self.require_user()
+        goal_id = self.route_path().split("/")[-2]
+        source = link_goal_funding_source(user["id"], goal_id, self.read_json())
+        self.record_operation(user["id"], "financial_goals", "create", "financial_goal_funding_source", "Origem de recurso vinculada ao objetivo", source["id"], metadata={"goal_id": goal_id})
+        self.send_json({"funding_source": source}, status=HTTPStatus.CREATED)
+
+    def handle_financial_goal_delete_route(self) -> None:
+        user = self.require_user()
+        parts = self.route_path().strip("/").split("/")
+        if len(parts) == 5 and parts[3] == "funding-sources":
+            unlink_goal_funding_source(user["id"], parts[2], parts[4])
+            self.record_operation(user["id"], "financial_goals", "delete", "financial_goal_funding_source", "Origem de recurso desvinculada do objetivo", parts[4], metadata={"goal_id": parts[2]})
+            self.send_json({"ok": True})
+            return
+        if len(parts) == 3:
+            archive_financial_goal(user["id"], parts[2])
+            self.record_operation(user["id"], "financial_goals", "archive", "financial_goal", "Objetivo financeiro arquivado", parts[2])
+            self.send_json({"ok": True})
+            return
+        raise ApiError("Rota nao encontrada.", HTTPStatus.NOT_FOUND)
 
     def handle_global_search(self) -> None:
         user = self.require_user()
@@ -1336,38 +1741,131 @@ class AppHandler(BaseHTTPRequestHandler):
         user = self.require_user()
         form = self.read_multipart()
         uploaded = form["files"].get("file")
-        if not uploaded:
-            raise ApiError("Envie o arquivo para importacao.")
-        result = import_legacy_transactions(
-            user["id"],
-            form["fields"].get("account_id", ""),
-            uploaded["content"],
-            uploaded["filename"],
-        )
+        account_id = form["fields"].get("account_id", "")
+        preview_rows = form["fields"].get("preview_rows")
+        if form["fields"].get("duplicate_check") == "true":
+            try:
+                rows_to_check = json.loads(preview_rows or "[]")
+            except json.JSONDecodeError as exc:
+                raise ApiError("Dados de revisão inválidos para verificar duplicidades.") from exc
+            if not isinstance(rows_to_check, list) or any(not isinstance(row, dict) for row in rows_to_check):
+                raise ApiError("Dados de revisão inválidos para verificar duplicidades.")
+            result = check_import_duplicates(
+                user["id"],
+                "account",
+                account_id,
+                rows_to_check,
+                is_legacy=True,
+            )
+            self.send_json({"duplicate_matches": result})
+            return
+        if form["fields"].get("preview") == "true":
+            if not uploaded:
+                raise ApiError("Envie o extrato OFX para visualizar antes da importacao.")
+            result = preview_legacy_transactions(
+                user["id"],
+                account_id,
+                uploaded["content"],
+                uploaded["filename"],
+            )
+            self.send_json(result)
+            return
+        if preview_rows is not None:
+            try:
+                selected_rows = json.loads(preview_rows)
+            except json.JSONDecodeError as exc:
+                raise ApiError("Dados de revisao invalidos para importacao.") from exc
+            if not isinstance(selected_rows, list) or any(not isinstance(row, dict) for row in selected_rows):
+                raise ApiError("Dados de revisao invalidos para importacao.")
+            result = import_legacy_transactions(
+                user["id"],
+                account_id,
+                b"",
+                "preview.ofx",
+                selected_rows,
+            )
+            filename = form["fields"].get("source_filename", "extrato OFX")
+        else:
+            if not uploaded:
+                raise ApiError("Envie o arquivo para importacao.")
+            result = import_legacy_transactions(
+                user["id"],
+                account_id,
+                uploaded["content"],
+                uploaded["filename"],
+            )
+            filename = uploaded["filename"]
         self.record_operation(
             user["id"], "imports", "import", "transaction",
             f"Importacao legada: {result.get('imported', 0)} lancamentos importados", None,
-            account_id=form["fields"].get("account_id", ""),
+            account_id=account_id,
             operation_batch_id=result.get("operation_batch_id"),
-            metadata={"filename": uploaded["filename"], "imported": result.get("imported"), "skipped": result.get("skipped")},
+            metadata={"filename": filename, "imported": result.get("imported"), "skipped": result.get("skipped")},
         )
         self.send_json(result, status=HTTPStatus.CREATED)
 
     def handle_import_system_template(self) -> None:
         user = self.require_user()
         form = self.read_multipart()
+        target = form["fields"].get("target", "account")
+        target_id = form["fields"].get("target_id") or form["fields"].get("account_id") or form["fields"].get("credit_card_id") or ""
+        preview_rows = form["fields"].get("preview_rows")
+        if form["fields"].get("duplicate_check") == "true":
+            try:
+                rows_to_check = json.loads(preview_rows or "[]")
+            except json.JSONDecodeError as exc:
+                raise ApiError("Dados de revisão inválidos para verificar duplicidades.") from exc
+            if not isinstance(rows_to_check, list) or any(not isinstance(row, dict) for row in rows_to_check):
+                raise ApiError("Dados de revisão inválidos para verificar duplicidades.")
+            result = check_import_duplicates(user["id"], target, target_id, rows_to_check)
+            self.send_json({"duplicate_matches": result})
+            return
+        if preview_rows is not None:
+            try:
+                selected_rows = json.loads(preview_rows)
+            except json.JSONDecodeError as exc:
+                raise ApiError("Dados de revisao invalidos para importacao.") from exc
+            if not isinstance(selected_rows, list) or any(not isinstance(row, dict) for row in selected_rows):
+                raise ApiError("Dados de revisao invalidos para importacao.")
+            result = import_system_template(
+                user["id"],
+                target,
+                target_id,
+                b"",
+                "preview.csv",
+                selected_rows,
+            )
+            self.record_operation(
+                user["id"], "imports", "import", "transaction",
+                f"Importacao de modelo: {result.get('imported', 0)} lancamentos importados", None,
+                account_id=target_id if target == "account" else None,
+                credit_card_id=target_id if target == "card" else None,
+                operation_batch_id=result.get("operation_batch_id"),
+                metadata={"target": target, "imported": result.get("imported"), "skipped": result.get("skipped")},
+            )
+            self.send_json(result, status=HTTPStatus.CREATED)
+            return
+
         uploaded = form["files"].get("file")
         if not uploaded:
             raise ApiError("Envie o modelo preenchido.")
+        if form["fields"].get("preview") == "true":
+            result = preview_system_template(
+                user["id"],
+                target,
+                target_id,
+                uploaded["content"],
+                uploaded["filename"],
+            )
+            self.send_json(result)
+            return
         result = import_system_template(
             user["id"],
-            form["fields"].get("target", "account"),
-            form["fields"].get("target_id") or form["fields"].get("account_id") or form["fields"].get("credit_card_id") or "",
+            target,
+            target_id,
             uploaded["content"],
             uploaded["filename"],
         )
-        target = form["fields"].get("target", "account")
-        target_id = form["fields"].get("target_id") or form["fields"].get("account_id") or form["fields"].get("credit_card_id") or ""
         self.record_operation(
             user["id"], "imports", "import", "transaction",
             f"Importacao de modelo: {result.get('imported', 0)} lancamentos importados", None,
@@ -1388,6 +1886,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Pragma", "no-cache")
         self.send_header("Content-Length", str(len(body)))
         self.send_security_headers()
         self.end_headers()
@@ -1545,6 +2044,8 @@ class AppHandler(BaseHTTPRequestHandler):
             body = gzip.compress(body)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Pragma", "no-cache")
         if use_gzip:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -1710,6 +2211,11 @@ def audit_value(value: object) -> str:
 
 
 def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
     initialize_database()
     run_scheduled_backup_if_due()
     refresh_anbima_calendar_if_due(DB_PATH, connection_factory=get_connection)
