@@ -139,7 +139,7 @@ def create_backup(
 
 
 def _online_database_copy(destination: Path) -> None:
-    # spec: backup-restauracao v1.0 — critérios 1 e 2
+    # spec: backup-restauracao v1.3 — critérios 1 e 2
     with database.get_connection(database.DB_PATH) as source:
         with closing(sqlite3.connect(destination)) as target:
             source.backup(target, pages=256, sleep=0.01)
@@ -565,7 +565,7 @@ def run_scheduled_backup_if_due() -> dict:
     try:
         return create_backup(password)
     except BackupSettingsError as exc:
-        # spec: backup-restauracao v1.2 — critério 15
+        # spec: backup-restauracao v1.3 — critério 15
         # A stale or unavailable backup destination must not prevent the app from starting.
         try:
             record_backup_result(success=False, error=str(exc))

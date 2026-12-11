@@ -27,6 +27,8 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Dependências de runtime e de empacotamento declaradas em
   `requirements.txt` e `requirements-build.txt`, com versões fixadas para
   execução do código-fonte e builds reproduzíveis.
+- `cryptography` atualizado para `51.0.1`, com hashes SHA-256 regenerados
+  para os requisitos runtime e de build.
 
 ### Changed
 
@@ -49,6 +51,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Os workflows de release agora usam OIDC, `attestations` e
   `artifact-metadata` para assinar e atestar os zips sem armazenar chaves
   privadas de longa duração.
+- Auditoria obrigatória com `pip-audit` adicionada aos PRs, pushes, agenda
+  semanal e aos três workflows de empacotamento; vulnerabilidades encontradas
+  interrompem o job antes da geração do pacote.
 - O README e o guia de segurança informam explicitamente que o software é
   fornecido sem garantia e ainda não passou por auditoria independente.
 - A consulta de versão continua sem enviar dados financeiros; a checagem
