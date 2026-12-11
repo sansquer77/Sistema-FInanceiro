@@ -16,6 +16,11 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 
 - Política de segurança pública em SECURITY.md.
 - Processo de release com notas extraídas e validadas a partir deste arquivo.
+- Guia público de segurança e transparência de dados em `docs/seguranca.md`,
+  incluindo modelo de ameaças, tráfego externo, backups e limitações.
+- Integridade de pacotes nas releases: checksum SHA-256, assinatura keyless
+  Sigstore/Cosign, SBOM SPDX e atestado de proveniência do GitHub para cada
+  plataforma.
 
 ### Changed
 
@@ -24,6 +29,11 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 
 ### Segurança
 
+- Os workflows de release agora usam OIDC, `attestations` e
+  `artifact-metadata` para assinar e atestar os zips sem armazenar chaves
+  privadas de longa duração.
+- O README e o guia de segurança informam explicitamente que o software é
+  fornecido sem garantia e ainda não passou por auditoria independente.
 - Nenhuma alteração funcional no runtime nesta prévia. As configurações de
   Private vulnerability reporting, Secret Scanning, Push Protection, Dependabot
   Security Updates e CodeQL ficam registradas na configuração do repositório.

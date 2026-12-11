@@ -13,6 +13,10 @@ Esta política cobre o código e os artefatos deste repositório, especialmente:
 - endpoints configuráveis de IA e integrações que possam receber dados do usuário;
 - workflows, scripts de distribuição, pacotes e processos de deploy mantidos neste repositório.
 
+Para uma explicação orientada a usuários sobre localização dos dados,
+criptografia, tráfego externo, IA e backups, consulte o
+[guia de segurança e transparência de dados](docs/seguranca.md).
+
 A landing page institucional vive em um repositório separado. Problemas exclusivos do site, sem impacto no aplicativo, nos downloads ou na integridade dos pacotes deste repositório, devem ser reportados aos responsáveis por aquele projeto.
 
 ## Versões suportadas
