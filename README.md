@@ -42,6 +42,7 @@ Na primeira execução, o aplicativo cria automaticamente um banco SQLite vazio 
 - [Documentação técnica e especificações do produto](docs/README.md)
 - [Instruções de deploy em rede local ou servidor](README-deploy.md)
 - [Como obter ajuda e participar das Discussions](.github/SUPPORT.md)
+- [Política de segurança e reporte privado de vulnerabilidades](SECURITY.md)
 - [Licença Apache 2.0](LICENSE)
 
 A documentação técnica cobre arquitetura, módulos, regras de negócio, segurança, distribuição e o processo de Spec Driven Development (SDD) usado neste repositório.
