@@ -2,8 +2,8 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.11
-atualizado: 2026-12-10
+versao: 2.12
+atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
   - "[[templates/spec-template|Template de spec]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.11` · área: `distribuicao` · atualizado em 2026-12-10 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.12` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -112,6 +112,8 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - A geracao do zip Windows deve ser feita a partir da pasta `Sistema Financeiro - Distribuicao/Windows`, mantendo `Windows/` como raiz do arquivo compactado.
 - Os workflows oficiais devem extrair a versão do app de `financeiro/app_metadata.py` e nomear os zips como `MacOS - X.Y.Z.zip`, `Windows - X.Y.Z.zip` e `Linux Ubuntu - X.Y.Z.zip`.
 - Os artifacts do GitHub Actions devem usar o mesmo nome do zip final para facilitar rastreabilidade.
+- Antes de publicar uma release, os workflows devem extrair e validar a seção correspondente do CHANGELOG.md; cada versão precisa conter as seções Segurança e Migração de dados.
+- A geração manual de notas pelo GitHub pode usar .github/release.yml, mas a publicação oficial usa o trecho validado do CHANGELOG.md como fonte autoritativa para manter contexto de migração e segurança.
 - Os workflows oficiais devem publicar os zips como assets em GitHub Releases, usando a tag do push quando o evento for tag ou `vX.Y.Z` quando executados manualmente.
 - A publicação em GitHub Releases deve permitir sobrescrever o asset da mesma plataforma e versão para corrigir uma geração defeituosa sem alterar a URL final de consumo.
 - Cada workflow deve validar que o runtime PyInstaller inclui as dependências browser vendorizadas (`web/vendor/imask/`, `web/vendor/apexcharts/`) antes de publicar o pacote; a ausência de qualquer dependência aprovada falha o build.
@@ -188,6 +190,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.12` — 2026-12-11 — Release notes passam a ser extraídas e validadas a partir do CHANGELOG.md, exigindo as seções de Segurança e Migração de dados antes da publicação dos assets.
 - `2.11` — 2026-12-10 — Remove IP/domínio específicos dos defaults e scripts distribuíveis; corrige o launcher Windows com detecção de IPv4 ativo, propagação das allowlists e erro explícito sem rede; atualiza a documentação e adiciona testes de configuração.
 - `2.10` — 2026-11-17 — Templates Windows restaurados no repositório após remoção acidental da pasta versionada; diagnósticos do workflow confirmam staging do runtime já criado pela etapa de empacotamento.
 - `2.9` — 2026-11-17 — Templates macOS restaurados no repositório e workflow garante a criação da pasta de staging `MacOS/Aplicativo` antes de copiar o runtime PyInstaller.

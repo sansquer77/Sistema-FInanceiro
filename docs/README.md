@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.66
+versao: 16.67
 atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
@@ -45,6 +45,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[distribuição]] | Regras de geração, limpeza, instalação e validação dos pacotes macOS e Windows. |
 | [[server]] | Provisionamento, operação, deploy e recuperação da instalação Linux com systemd e Nginx. |
 | [Política de segurança](../SECURITY.md) | Escopo de segurança, propriedades esperadas, versões suportadas e canal privado para vulnerabilidades. |
+| [Changelog público](../CHANGELOG.md) | Histórico de versões 2.x, compatibilidade, segurança e migração de dados por release. |
 | [[templates/spec-template]] | Template obrigatório para criar novos documentos. |
 
 ---
@@ -174,6 +175,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.67` — 2026-12-11 — Adicionado o CHANGELOG público, reconstruído a partir das tags, commits e PRs da linha 2.x, com validação obrigatória das seções Segurança e Migração de dados nas releases.
 - `16.66` — 2026-12-11 — Adicionada a política raiz [[../SECURITY|SECURITY.md]], alinhada ao modo local-first/LAN, às fronteiras de autenticação, backups, IA configurável e distribuição, com canal privado de reporte.
 - `16.65` — 2026-12-10 — Adicionada uma entrada pública orientada a pessoas no MoC, com resumo do aplicativo de finanças pessoais, caminhos rápidos e links descritivos para instalação, downloads, arquitetura e distribuição.
 - `16.64` — 2026-12-10 — [[specs/sobre-app]] v1.15 registra a versão do produto `2.2.1` (PATCH), consolidando as correções de configuração e acesso em rede, especialmente no launcher Windows.

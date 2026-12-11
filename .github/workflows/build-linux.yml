@@ -216,17 +216,25 @@ jobs:
           archive: false
           if-no-files-found: error
 
+      - name: Validar e extrair notas da release
+        env:
+          APP_VERSION: ${{ steps.app-version.outputs.app_version }}
+          RELEASE_NOTES_PATH: /tmp/release-notes.md
+        run: |
+          python .github/scripts/extract-release-notes.py "$APP_VERSION" > "$RELEASE_NOTES_PATH"
+
       - name: Publicar no GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.app-version.outputs.release_tag }}
           APP_VERSION: ${{ steps.app-version.outputs.app_version }}
           ASSET_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}
+          RELEASE_NOTES_PATH: /tmp/release-notes.md
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --title "Sistema Financeiro ${APP_VERSION}" \
-              --notes "Pacotes oficiais do Sistema Financeiro ${APP_VERSION}." || true
+              --notes-file "$RELEASE_NOTES_PATH" || true
           fi
           gh release view "$RELEASE_TAG" >/dev/null
           gh release upload "$RELEASE_TAG" "$ASSET_PATH" --clobber
