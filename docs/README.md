@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.65
-atualizado: 2026-12-10
+versao: 16.66
+atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
 ---
@@ -44,6 +44,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[qualidade-codigo]] | Fronteiras de responsabilidade, sinais de alerta e regras de organização do código. |
 | [[distribuição]] | Regras de geração, limpeza, instalação e validação dos pacotes macOS e Windows. |
 | [[server]] | Provisionamento, operação, deploy e recuperação da instalação Linux com systemd e Nginx. |
+| [Política de segurança](../SECURITY.md) | Escopo de segurança, propriedades esperadas, versões suportadas e canal privado para vulnerabilidades. |
 | [[templates/spec-template]] | Template obrigatório para criar novos documentos. |
 
 ---
@@ -173,6 +174,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.66` — 2026-12-11 — Adicionada a política raiz [[../SECURITY|SECURITY.md]], alinhada ao modo local-first/LAN, às fronteiras de autenticação, backups, IA configurável e distribuição, com canal privado de reporte.
 - `16.65` — 2026-12-10 — Adicionada uma entrada pública orientada a pessoas no MoC, com resumo do aplicativo de finanças pessoais, caminhos rápidos e links descritivos para instalação, downloads, arquitetura e distribuição.
 - `16.64` — 2026-12-10 — [[specs/sobre-app]] v1.15 registra a versão do produto `2.2.1` (PATCH), consolidando as correções de configuração e acesso em rede, especialmente no launcher Windows.
 - `16.63` — 2026-11-27 — [[specs/consultor]] v2.63 e [[adr/0019-inferencia-local-webllm]] v1.6 adicionam Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com resumo de uso e estimativa de memória.
