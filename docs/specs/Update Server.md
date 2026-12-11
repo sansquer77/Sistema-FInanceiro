@@ -2,8 +2,8 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 1.6
-atualizado: 2026-11-27
+versao: 1.7
+atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
   - "[[templates/spec-template|Template de spec]]"
@@ -17,7 +17,7 @@ aliases: ["Update Server", "Atualizacao do Servidor", "Deploy do Servidor"]
 # Update Server
 
 > [!info] Status
-> **implementado** · área: `distribuicao` · atualizado em 2026-11-27 · relacionados: [[sdd]], [[templates/spec-template|Template de spec]], [[distribuição]], [[arquitetura]], [[seguranca-autenticacao]]
+> **implementado** · versão: `1.7` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[templates/spec-template|Template de spec]], [[distribuição]], [[arquitetura]], [[seguranca-autenticacao]]
 
 ## Problema
 
@@ -25,15 +25,15 @@ A atualização do servidor Linux precisa substituir a versão em produção de 
 
 ## Usuário
 
-Mantenedor responsável por atualizar a instância Linux do Sistema Financeiro em `sistema-financeiro.net`, com acesso SSH ao servidor `sansquer@192.168.1.212`.
+Mantenedor responsável por atualizar a instância Linux do Sistema Financeiro em `DOMINIO_DO_SERVIDOR`, com acesso SSH ao servidor `USUARIO_SSH@IP_DO_SERVIDOR`.
 
 ## Jornada
 
 1. O mantenedor promove para a pasta de homologação somente o código V2 já testado e validado localmente.
-2. O `deploysf` sincroniza essa homologação com o staging Endor e aciona o script remoto via SSH.
+2. O procedimento de deploy do operador sincroniza essa homologação com o staging do operador e aciona o script remoto via SSH.
 3. O serviço é interrompido para liberar arquivos de código e evitar escrita concorrente.
-4. A versão atual de `/opt/sistema-financeiro` é copiada para `/mnt/endor/Sistema Financeiro_backup`.
-5. A nova versão disponível em `/mnt/endor/Sistema Financeiro` é aplicada em `/opt/sistema-financeiro`.
+4. A versão atual de `/opt/sistema-financeiro` é copiada para `/CAMINHO_DO_STAGING/Sistema Financeiro_backup`.
+5. A nova versão disponível em `/CAMINHO_DO_STAGING/Sistema Financeiro` é aplicada em `/opt/sistema-financeiro`.
 6. A propriedade dos arquivos volta para `sistema:sistema`.
 7. O serviço é reiniciado e os logs são monitorados.
 8. Em falha crítica, o backup é restaurado imediatamente.
@@ -43,27 +43,27 @@ Mantenedor responsável por atualizar a instância Linux do Sistema Financeiro e
 | Caminho | Tipo | Regra |
 |---|---|---|
 | `/opt/sistema-financeiro` | diretório | Pasta oficial de execução em produção. |
-| `/mnt/endor/Sistema Financeiro` | diretório | Fonte da nova versão a publicar. Deve conter código validado antes do deploy. |
-| `/mnt/endor/Sistema Financeiro_backup` | diretório | Backup substituível da versão anterior de produção. |
+| `/CAMINHO_DO_STAGING/Sistema Financeiro` | diretório | Fonte da nova versão a publicar. Deve conter código validado antes do deploy. |
+| `/CAMINHO_DO_STAGING/Sistema Financeiro_backup` | diretório | Backup substituível da versão anterior de produção. |
 | `/opt/sistema-financeiro/data` | diretório | Dados de runtime. Deve ser preservado durante atualização de código. |
 | `sistema-financeiro.service` | systemd service | Serviço Python da aplicação. |
 | `/etc/ssl/private/sistema-financeiro.key` | arquivo | Chave privada do certificado local. Deve permanecer restrita ao servidor. |
-| `/etc/ssl/certs/sistema-financeiro.crt` | arquivo | Certificado usado pelo nginx para `sistema-financeiro.net`. |
+| `/etc/ssl/certs/sistema-financeiro.crt` | arquivo | Certificado usado pelo nginx para `DOMINIO_DO_SERVIDOR`. |
 
 ## Regras
 
-- O deploy normal parte da homologação local validada e é acionado pelo alias `deploysf`; SSH manual permanece disponível para diagnóstico e rollback.
+- O deploy normal parte da homologação local validada e é acionado pelo procedimento de deploy do operador; SSH manual permanece disponível para diagnóstico e rollback.
 - O banco SQLite e demais arquivos de `data/` não devem ser alterados por este documento.
 - Antes de copiar código novo, o serviço deve estar parado.
-- O backup anterior em `/mnt/endor/Sistema Financeiro_backup` pode ser removido somente depois de confirmar que `/opt/sistema-financeiro` existe.
+- O backup anterior em `/CAMINHO_DO_STAGING/Sistema Financeiro_backup` pode ser removido somente depois de confirmar que `/opt/sistema-financeiro` existe.
 - O backup deve ser criado antes de qualquer alteração em `/opt/sistema-financeiro`.
 - A atualização recomendada deve preservar `/opt/sistema-financeiro/data/`.
 - A atualização remota deve preservar também `/opt/sistema-financeiro/secure/` e `/opt/sistema-financeiro/.venv/`, ainda que existam diretórios homônimos no staging.
-- A cópia com `cp -r "/mnt/endor/Sistema Financeiro/"* /opt/sistema-financeiro/` é aceita como procedimento simples somente quando a origem não contém `data/` e quando não há necessidade de remover arquivos obsoletos.
+- A cópia com `cp -r "/CAMINHO_DO_STAGING/Sistema Financeiro/"* /opt/sistema-financeiro/` é aceita como procedimento simples somente quando a origem não contém `data/` e quando não há necessidade de remover arquivos obsoletos.
 - Para reduzir regressões, o procedimento recomendado usa `rsync` com `--delete` e exclusões explícitas de dados/runtime.
 - O script macOS deve propagar falhas de `rsync`, SSH e atualização remota, anunciando sucesso somente depois de confirmar o serviço ativo.
-- O script macOS deve tratar explicitamente caminhos Unicode conhecidos quando o `openrsync` local não oferecer conversão `--iconv`, evitando exclusão e reenvio recorrentes por diferença NFC/NFD no volume Endor.
-- A cópia especial de caminhos Unicode deve funcionar quando o Endor for um volume Linux montado no macOS, sem tentar aplicar flags/chflags exclusivos do macOS.
+- O script macOS deve tratar explicitamente caminhos Unicode conhecidos quando o `openrsync` local não oferecer conversão `--iconv`, evitando exclusão e reenvio recorrentes por diferença NFC/NFD no volume staging do operador.
+- A cópia especial de caminhos Unicode deve funcionar quando o staging do operador for um volume Linux montado no macOS, sem tentar aplicar flags/chflags exclusivos do macOS.
 - Se uma falha ocorrer depois da interrupção do serviço, o script remoto deve tentar iniciá-lo novamente antes de encerrar com erro.
 - Após a cópia, `/opt/sistema-financeiro` deve pertencer a `sistema:sistema`.
 - Após iniciar o serviço, os logs devem ser acompanhados até confirmar inicialização sem erro crítico.
@@ -80,7 +80,7 @@ Serviços e arquivos operacionais afetados:
 |---|---|
 | `sistema-financeiro.service` | parar, iniciar e monitorar. |
 | `/opt/sistema-financeiro` | substituir código da aplicação. |
-| `/mnt/endor/Sistema Financeiro_backup` | criar backup da versão anterior. |
+| `/CAMINHO_DO_STAGING/Sistema Financeiro_backup` | criar backup da versão anterior. |
 | `/etc/ssl/private/sistema-financeiro.key` | renovar somente quando o certificado expirar. |
 | `/etc/ssl/certs/sistema-financeiro.crt` | renovar e distribuir para clientes confiáveis quando necessário. |
 
@@ -91,7 +91,7 @@ Serviços e arquivos operacionais afetados:
 Executar na máquina de administração:
 
 ```bash
-ssh sansquer@192.168.1.212
+ssh USUARIO_SSH@IP_DO_SERVIDOR
 ```
 
 ### 2. Pré-validação no servidor
@@ -100,14 +100,14 @@ Executar no servidor antes de parar o serviço:
 
 ```bash
 test -d /opt/sistema-financeiro
-test -d "/mnt/endor/Sistema Financeiro"
+test -d "/CAMINHO_DO_STAGING/Sistema Financeiro"
 sudo systemctl status sistema-financeiro.service --no-pager
 ```
 
-Melhoria recomendada: validar sintaxe antes da troca, usando a nova versão em Endor:
+Melhoria recomendada: validar sintaxe antes da troca, usando a nova versão em staging do operador:
 
 ```bash
-cd "/mnt/endor/Sistema Financeiro"
+cd "/CAMINHO_DO_STAGING/Sistema Financeiro"
 python3 -m py_compile app.py financeiro/*.py
 ```
 
@@ -119,18 +119,18 @@ Executar no servidor via SSH:
 # A. Interrompe o serviço para liberar os arquivos
 sudo systemctl stop sistema-financeiro.service
 
-# B. Remove o backup anterior e gera uma nova cópia de segurança no Endor
-sudo rm -rf "/mnt/endor/Sistema Financeiro_backup"
-sudo cp -r /opt/sistema-financeiro "/mnt/endor/Sistema Financeiro_backup"
+# B. Remove o backup anterior e gera uma nova cópia de segurança no staging do operador
+sudo rm -rf "/CAMINHO_DO_STAGING/Sistema Financeiro_backup"
+sudo cp -r /opt/sistema-financeiro "/CAMINHO_DO_STAGING/Sistema Financeiro_backup"
 ```
 
 Validação recomendada do backup:
 
 ```bash
-test -d "/mnt/endor/Sistema Financeiro_backup"
-test -f "/mnt/endor/Sistema Financeiro_backup/app.py"
-test -d "/mnt/endor/Sistema Financeiro_backup/financeiro"
-test -d "/mnt/endor/Sistema Financeiro_backup/web"
+test -d "/CAMINHO_DO_STAGING/Sistema Financeiro_backup"
+test -f "/CAMINHO_DO_STAGING/Sistema Financeiro_backup/app.py"
+test -d "/CAMINHO_DO_STAGING/Sistema Financeiro_backup/financeiro"
+test -d "/CAMINHO_DO_STAGING/Sistema Financeiro_backup/web"
 ```
 
 ### 4. Atualizar produção e ajustar permissões
@@ -140,8 +140,8 @@ Executar no servidor via SSH.
 Procedimento simples informado:
 
 ```bash
-# A. Copia o conteúdo novo do Endor para a pasta de produção em /opt
-sudo cp -r "/mnt/endor/Sistema Financeiro/"* /opt/sistema-financeiro/
+# A. Copia o conteúdo novo do staging do operador para a pasta de produção em /opt
+sudo cp -r "/CAMINHO_DO_STAGING/Sistema Financeiro/"* /opt/sistema-financeiro/
 
 # B. Restabelece o usuário 'sistema' como proprietário para evitar erros de escrita
 sudo chown -R sistema:sistema /opt/sistema-financeiro
@@ -156,7 +156,7 @@ sudo rsync -a --delete \
   --exclude '.pytest_cache/' \
   --exclude '.DS_Store' \
   --exclude 'server.log' \
-  "/mnt/endor/Sistema Financeiro/" \
+  "/CAMINHO_DO_STAGING/Sistema Financeiro/" \
   /opt/sistema-financeiro/
 
 sudo chown -R sistema:sistema /opt/sistema-financeiro
@@ -180,8 +180,8 @@ Validações recomendadas em outra sessão SSH:
 
 ```bash
 sudo systemctl status sistema-financeiro.service --no-pager
-curl -kI https://sistema-financeiro.net:8030/
-curl -kI https://192.168.1.212:8030/
+curl -kI https://DOMINIO_DO_SERVIDOR:8030/
+curl -kI https://IP_DO_SERVIDOR:8030/
 ```
 
 ### 6. Rollback em falha crítica
@@ -191,7 +191,7 @@ Caso o passo anterior aponte falhas críticas na nova versão, executar no servi
 ```bash
 sudo systemctl stop sistema-financeiro.service
 sudo rm -rf /opt/sistema-financeiro/*
-sudo cp -r "/mnt/endor/Sistema Financeiro_backup/"* /opt/sistema-financeiro/
+sudo cp -r "/CAMINHO_DO_STAGING/Sistema Financeiro_backup/"* /opt/sistema-financeiro/
 sudo chown -R sistema:sistema /opt/sistema-financeiro
 sudo systemctl start sistema-financeiro.service
 ```
@@ -215,8 +215,8 @@ sudo openssl req -x509 -newkey rsa:2048 \
   -out /etc/ssl/certs/sistema-financeiro.crt \
   -days 365 \
   -nodes \
-  -subj "/CN=sistema-financeiro.net" \
-  -addext "subjectAltName = DNS:sistema-financeiro.net"
+  -subj "/CN=DOMINIO_DO_SERVIDOR" \
+  -addext "subjectAltName = DNS:DOMINIO_DO_SERVIDOR"
 
 sudo systemctl reload nginx
 ```
@@ -229,8 +229,8 @@ sudo openssl req -x509 -newkey rsa:2048 \
   -out /etc/ssl/certs/sistema-financeiro.crt \
   -days 365 \
   -nodes \
-  -subj "/CN=sistema-financeiro.net" \
-  -addext "subjectAltName = DNS:sistema-financeiro.net,IP:192.168.1.212"
+  -subj "/CN=DOMINIO_DO_SERVIDOR" \
+  -addext "subjectAltName = DNS:DOMINIO_DO_SERVIDOR,IP:IP_DO_SERVIDOR"
 
 sudo systemctl reload nginx
 ```
@@ -246,19 +246,19 @@ sudo systemctl reload nginx
 
 ## Critérios de aceite
 
-- Dado o servidor conectado via SSH, quando a pré-validação é executada, então `/opt/sistema-financeiro` e `/mnt/endor/Sistema Financeiro` existem.
+- Dado o servidor conectado via SSH, quando a pré-validação é executada, então `/opt/sistema-financeiro` e `/CAMINHO_DO_STAGING/Sistema Financeiro` existem.
 - Dado o serviço em execução, quando `sudo systemctl stop sistema-financeiro.service` é executado, então a aplicação deixa de atender antes da cópia.
 - Dado o backup criado, quando inspecionado, então contém `app.py`, `financeiro/` e `web/`.
 - Dado o procedimento recomendado com `rsync`, quando a atualização termina, então `/opt/sistema-financeiro/data/` permanece preservado.
 - Dado que `data/`, `secure/` ou `.venv/` existam no staging, quando o deploy remoto é executado, então os diretórios homônimos da instalação permanecem inalterados.
 - Dado erro depois de parar o serviço, quando o script remoto encerra, então ele tenta restabelecer o serviço e devolve falha ao chamador.
-- Dado que a atualização remota terminou, quando `deploysf` anuncia sucesso, então o `systemd` confirmou `sistema-financeiro.service` ativo.
+- Dado que a atualização remota terminou, quando `procedimento de deploy do operador` anuncia sucesso, então o `systemd` confirmou `sistema-financeiro.service` ativo.
 - Dado a nova versão copiada, quando `sudo chown -R sistema:sistema /opt/sistema-financeiro` é executado, então o usuário do serviço consegue escrever arquivos de runtime.
 - Dado o serviço reiniciado, quando `journalctl -u sistema-financeiro -f` é monitorado, então não aparecem falhas críticas de inicialização.
 - Dado falha crítica após deploy, quando o rollback é executado, então o backup volta para `/opt/sistema-financeiro` e o serviço inicia novamente.
 - Dado certificado expirado, quando a renovação é executada, então o nginx recarrega sem reiniciar a aplicação Python.
-- Dado um caminho Unicode conhecido em NFC na homologação e NFD no volume Endor, quando `deploysf` sincroniza a homologação, então o caminho não é removido e reenviado pelo `rsync` a cada execução, e seu conteúdo é atualizado no destino.
-- Dado que o volume Endor seja Linux montado no macOS, quando `deploysf` copiar o caminho Unicode especial, então a cópia não falha por tentativa de aplicar flags do macOS.
+- Dado um caminho Unicode conhecido em NFC na homologação e NFD no volume staging do operador, quando `procedimento de deploy do operador` sincroniza a homologação, então o caminho não é removido e reenviado pelo `rsync` a cada execução, e seu conteúdo é atualizado no destino.
+- Dado que o volume staging do operador seja Linux montado no macOS, quando `procedimento de deploy do operador` copiar o caminho Unicode especial, então a cópia não falha por tentativa de aplicar flags do macOS.
 
 ## Fora de escopo
 
@@ -270,12 +270,13 @@ sudo systemctl reload nginx
 
 ## Changelog
 
+- `1.7` — 2026-12-11 — Removidas referências à instalação privada do mantenedor; a spec passa a usar placeholders e o procedimento operacional local deixa de ser versionado junto do repositório público.
 - `1.6` — 2026-11-27 — Remove a preservação de flags do `cp` na cópia especial para volumes Linux montados no macOS, evitando falha `chflags: Invalid argument`.
-- `1.5` — 2026-11-27 — Trata `docs/distribuição.md` fora do `openrsync` para evitar exclusão e reenvio recorrentes causados pela normalização NFC/NFD do volume Endor.
+- `1.5` — 2026-11-27 — Trata `docs/distribuição.md` fora do `openrsync` para evitar exclusão e reenvio recorrentes causados pela normalização NFC/NFD do volume staging do operador.
 - `1.4` — 2026-09-06 — Removida a validação `sudo systemctl` duplicada no cliente; a confirmação permanece no script remoto autorizado e seu status é propagado pelo SSH.
 - `1.3` — 2026-09-06 — Deploy macOS e remoto passam a compartilhar exclusões, usar sincronização limpa, propagar falhas e validar a recuperação/atividade do serviço.
 - `1.2` — 2026-09-06 — Script remoto versionado em `adm/` passa a preservar explicitamente `data/`, `secure/` e `.venv/`, sem antecipar a remoção de arquivos obsoletos.
-- `1.1` — 2026-09-06 — Registrado o fluxo real de promoção controlada entre repositório V2, homologação local, staging Endor e produção.
+- `1.1` — 2026-09-06 — Registrado o fluxo real de promoção controlada entre repositório V2, homologação local, staging do operador e produção.
 - `1.0` — 2026-07-07 — Spec criada para atualização manual do servidor, backup, deploy, rollback e renovação de certificado.
 
 ## Relacionados

@@ -44,21 +44,21 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 
 ### Dados
 
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/cockpit-preview.png`: captura de tela demonstrativa do Cockpit financeiro.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/trends-preview.jpg`: captura de tela demonstrativa da aba Tendências do Cockpit.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/consultor-preview.jpg`: captura de tela demonstrativa da aba Consultor do Cockpit.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/saude-financeira-preview.png`: captura de tela do painel de Saúde Financeira com o velocímetro de score.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/portfolio-preview.png`: captura de tela da visão de investimentos e renda fixa.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/portfolio-analysis-preview.jpg`: captura de tela demonstrativa da aba Análise do Portfólio.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/apis-preview.jpg`: captura de tela demonstrativa das configurações opcionais de APIs.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/demonstrativos-preview.jpg`: captura de tela demonstrativa da aba Demonstrativos em Relatórios.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/privacy-mode-preview.png`: captura demonstrativa do efeito de mascaramento/desfoque do Modo Privacidade.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/public/images/cards-preview.png`: captura de tela da gestão de cartões e faturas.
-- `/Users/sansquer/Documents/GitHub/sistemafinanceiropage/assets/demo-data/`: dados demonstrativos ou fixtures visuais usados para gerar capturas fictícias, sem relação com a base de homologação, caso esse diretório seja usado.
+- `sistemafinanceiropage/public/images/cockpit-preview.png`: captura de tela demonstrativa do Cockpit financeiro.
+- `sistemafinanceiropage/public/images/trends-preview.jpg`: captura de tela demonstrativa da aba Tendências do Cockpit.
+- `sistemafinanceiropage/public/images/consultor-preview.jpg`: captura de tela demonstrativa da aba Consultor do Cockpit.
+- `sistemafinanceiropage/public/images/saude-financeira-preview.png`: captura de tela do painel de Saúde Financeira com o velocímetro de score.
+- `sistemafinanceiropage/public/images/portfolio-preview.png`: captura de tela da visão de investimentos e renda fixa.
+- `sistemafinanceiropage/public/images/portfolio-analysis-preview.jpg`: captura de tela demonstrativa da aba Análise do Portfólio.
+- `sistemafinanceiropage/public/images/apis-preview.jpg`: captura de tela demonstrativa das configurações opcionais de APIs.
+- `sistemafinanceiropage/public/images/demonstrativos-preview.jpg`: captura de tela demonstrativa da aba Demonstrativos em Relatórios.
+- `sistemafinanceiropage/public/images/privacy-mode-preview.png`: captura demonstrativa do efeito de mascaramento/desfoque do Modo Privacidade.
+- `sistemafinanceiropage/public/images/cards-preview.png`: captura de tela da gestão de cartões e faturas.
+- `sistemafinanceiropage/assets/demo-data/`: dados demonstrativos ou fixtures visuais usados para gerar capturas fictícias, sem relação com a base de homologação, caso esse diretório seja usado.
 
 ### Regras
 
-- A Landing Page é um site/apresentação institucional isolado em repositório próprio (`/Users/sansquer/Documents/GitHub/sistemafinanceiropage`), inspirado em templates do **v0.app**, especialmente no modelo visual “COMPUTE - The Platform to Build & Ship AI Agents”.
+- A Landing Page é um site/apresentação institucional isolado em repositório próprio (`sistemafinanceiropage`), inspirado em templates do **v0.app**, especialmente no modelo visual “COMPUTE - The Platform to Build & Ship AI Agents”.
 - A Landing Page pode usar stack própria de site institucional, incluindo Next.js, React, Tailwind e dependências npm, desde que permaneça confinada ao repositório `sistemafinanceiropage` e seja tratada como projeto independente do app principal.
 - As restrições de frontend sem build step de [[../adr/0002-modularizacao-frontend|ADR-0002]] continuam válidas para o app principal (`web/`, `app.py`, `financeiro/`) e não devem ser relaxadas por causa da landing page.
 - O deploy recomendado da landing page é via Vercel apontando para o repositório `sistemafinanceiropage`.
@@ -99,7 +99,7 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 - Nenhuma alteração em esquemas do SQLite ou modelos do Python backend (`financeiro/`).
 - A landing page expõe a rota serverless `GET /api/latest-version` no Next.js, retornando JSON com `version`, `download_url` e `release_url` da release mais recente do GitHub, com cache de 1 hora.
 - O endpoint `/api/latest-version` reutiliza a lógica `getLatestRelease()` já existente em `app/page.tsx`.
-- Conteúdo institucional armazenado no repositório `/Users/sansquer/Documents/GitHub/sistemafinanceiropage`, com dependências, scripts e configuração próprios quando a landing usar Next.js/React.
+- Conteúdo institucional armazenado no repositório `sistemafinanceiropage`, com dependências, scripts e configuração próprios quando a landing usar Next.js/React.
 - A landing page não deve importar módulos de `web/`, `financeiro/` ou `app.py`; a comunicação com o app principal no MVP é apenas visual/institucional.
 - O CTA de contato pode usar link `mailto:` com assunto pré-preenchido para sugestões ou relato de problemas, sem persistência local.
 
@@ -167,7 +167,7 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 - `0.9` — 2026-08-03 — Incluída na landing a seção pública “Uso em família” para explicar o uso multiusuário em rede local confiável, mantendo tom profissional e sem prometer serviço em nuvem.
 - `0.8` — 2026-08-03 — Registrado que a landing deve manter a árvore visual do template como metáfora de evolução financeira e remover do texto público menções internas a homologação/massa fictícia.
 - `0.7` — 2026-08-03 — Registrado que o diretório legado `landing-page/` foi removido do repositório do app principal; o repositório `sistemafinanceiropage` permanece como fonte canônica da landing.
-- `0.6` — 2026-08-03 — Alterada a decisão de projeto: a Landing Page passa a viver em repositório próprio (`/Users/sansquer/Documents/GitHub/sistemafinanceiropage`), mantendo este repositório apenas como fonte de documentação/decisão do produto.
+- `0.6` — 2026-08-03 — Alterada a decisão de projeto: a Landing Page passa a viver em repositório próprio (`sistemafinanceiropage`), mantendo este repositório apenas como fonte de documentação/decisão do produto.
 - `0.5` — 2026-08-03 — Template exportado do v0.app adaptado para a apresentação do Sistema Financeiro, com copy institucional, árvore modular, screenshots em `landing-page/public/images/` e CTA manual por PIX/e-mail.
 - `0.4` — 2026-08-02 — Definido que a landing page é subprojeto institucional independente, podendo usar Next.js/React/Tailwind dentro de `landing-page/`, com deploy Vercel e exclusão dos pacotes do app principal.
 - `0.3` — 2026-08-02 — Registrado que os previews da landing devem ser screenshots reais do app em instância demo isolada, incluindo a aba Tendências, sempre com massa fictícia independente de desenvolvimento/homologação.

@@ -25,6 +25,10 @@ jobs:
         shell: bash
         run: bash scripts/verify-vendor.sh
 
+      - name: Verificar identificadores privados
+        shell: bash
+        run: bash .github/scripts/check-public-identifiers.sh
+
       - name: Configurar Python
         uses: actions/setup-python@v6
         with:

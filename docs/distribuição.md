@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.15
+versao: 2.16
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.15` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.16` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -53,7 +53,7 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Abrir Sistema Financeiro na Rede.command` | script executavel | Launcher macOS para expor o app na rede local com `APP_HOST=0.0.0.0`. |
 | `Sistema Financeiro - Distribuicao/MacOS/Instalar Sistema Financeiro.command` | script executavel | Copia os arquivos para `~/Documents/Sistema Financeiro` e instala o `.app` em `/Applications`. |
 | `Sistema Financeiro - Distribuicao/MacOS/README-INSTALACAO.md` | documento | Instrui instalacao, primeiro uso, dados nao incluidos, URL local e atualizacao no macOS. |
-| `Sistema Financeiro - Distribuicao/MacOS/configurar_mac.sh` | script | Configura `/etc/hosts` em clientes macOS/Linux para acessar `sistema-financeiro.net`. |
+| `Sistema Financeiro - Distribuicao/MacOS/configurar_mac.sh` | script | Configura `/etc/hosts` em clientes macOS/Linux para acessar `DOMINIO_DO_SERVIDOR`. |
 | `Sistema Financeiro - Distribuicao/MacOS/MacOS - X.Y.Z.zip` | arquivo zip | Zip final do macOS, gerado a partir de `Sistema Financeiro - Distribuicao/MacOS/`, onde `X.Y.Z` vem de `financeiro/app_metadata.py`. |
 | `Sistema Financeiro - Distribuicao/Windows/` | diretorio | Template do pacote Windows. Deve conter somente instalador, README, script de hosts, launchers e ícone usado pelo build. |
 | `Sistema Financeiro - Distribuicao/Windows/Aplicativo/` | diretorio | Template Windows versionado com launchers e assets mínimos; o workflow adiciona aqui o runtime `SistemaFinanceiro/` em staging limpo. |
@@ -61,7 +61,7 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 | `Sistema Financeiro - Distribuicao/Windows/Aplicativo/Abrir Sistema Financeiro na Rede.bat` | script | Launcher Windows para expor o app na rede local via `EXPOSE_LAN=1`. |
 | `Sistema Financeiro - Distribuicao/Windows/Instalar Sistema Financeiro.bat` | script | Instalador Windows. |
 | `Sistema Financeiro - Distribuicao/Windows/README-INSTALACAO-WINDOWS.md` | documento | Instrui instalacao, primeiro uso, dados nao incluidos, URL local e atualizacao no Windows. |
-| `Sistema Financeiro - Distribuicao/Windows/configurar_windows.ps1` | script | Configura o arquivo `hosts` em clientes Windows para acessar `sistema-financeiro.net`. |
+| `Sistema Financeiro - Distribuicao/Windows/configurar_windows.ps1` | script | Configura o arquivo `hosts` em clientes Windows para acessar `DOMINIO_DO_SERVIDOR`. |
 | `Sistema Financeiro - Distribuicao/Windows/Aplicativo/web/assets/app-icon.ico` | icone | Ícone mínimo usado pelo workflow Windows no PyInstaller. Não representa uma árvore `web/` distribuível versionada. |
 | `Sistema Financeiro - Distribuicao/Windows/Windows - X.Y.Z.zip` | arquivo zip | Zip final do Windows, gerado a partir de `Sistema Financeiro - Distribuicao/Windows/`, onde `X.Y.Z` vem de `financeiro/app_metadata.py`. |
 | `Sistema Financeiro - Distribuicao/Linux/` | diretorio gerado | Staging Linux criado pelo workflow. Não precisa ser versionado porque README e launchers Linux são gerados no próprio workflow. |
@@ -84,7 +84,8 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - Arquivos em `web/vendor/` não devem sofrer normalização automática de fim de linha pelo Git (`web/vendor/** -text` em `.gitattributes`).
 - `node_modules`, lockfiles e ferramentas de build não entram no pacote final; somente os artefatos browser aprovados e seus avisos de licença.
 - O pacote final nao deve conter a pasta `docs/`; a documentacao tecnica fica apenas no repositorio de desenvolvimento.
-- O pacote final nao deve conter arquivos, assets, dependencias ou configuracoes da Landing Page institucional; ela vive em repositório separado (`/Users/sansquer/Documents/GitHub/sistemafinanceiropage`) e nao faz parte do app instalavel.
+- `docs/server.md` é documentação operacional privada e fica fora do repositório público; o `.gitignore` preserva uma cópia local do operador sem incluí-la no checkout publicado.
+- O pacote final nao deve conter arquivos, assets, dependencias ou configuracoes da Landing Page institucional; ela vive em um repositório separado e nao faz parte do app instalavel.
 - O pacote final nao deve conter zips antigos de distribuicao embutidos dentro da propria pasta da plataforma.
 - O pacote nao deve conter `__pycache__/`, `.DS_Store`, `_CodeSignature` ou arquivos AppleDouble `._*`.
 - O pacote nao deve conter banco SQLite, logs, configuracoes SMTP/IA/integrações criptografadas, chaves locais, usuarios, contas, cartoes, lancamentos, categorias, tags ou posicoes pessoais.
@@ -99,9 +100,12 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - Os pacotes das três plataformas devem incluir `INSTRUCOES-SERVIDOR.md` na raiz, sem IP, domínio, volume ou alias pessoal do mantenedor.
 - O pacote macOS tambem deve conter `Sistema Financeiro.app` dentro de `MacOS/Aplicativo/`.
 - O bundle `Sistema Financeiro.app` dentro da distribuicao macOS deve usar launcher portatil baseado em `$HOME/Documents/Sistema Financeiro`, chamando `SistemaFinanceiro/SistemaFinanceiro` e nao caminhos absolutos da maquina de desenvolvimento.
+- A fonte canônica do launcher macOS é `launcher.c`; os binários dentro de `Sistema Financeiro.app/Contents/MacOS/` são gerados no CI e não devem ser versionados.
+- O workflow macOS deve compilar o launcher como binário universal `arm64` + `x86_64`, validando as duas arquiteturas com `lipo` antes de compactar o pacote.
+- Scripts e documentos operacionais do mantenedor não devem ser distribuídos nem versionados quando contiverem caminhos, IPs, volumes, usuários SSH ou aliases privados.
 - O launcher do app e `MacOS/Instalar Sistema Financeiro.command` devem ter permissao de execucao.
 - Se o binario do launcher dentro do `.app` for substituido, assinaturas antigas em `Contents/_CodeSignature` devem ser removidas para evitar assinatura inconsistente.
-- O instalador macOS deve copiar a aplicacao para `~/Documents/Sistema Financeiro`, excluindo `data/`, `secure/`, `tests/`, `docs/`, `__pycache__/`, `.DS_Store`, `launcher_distribuicao.c` e `Sistema Financeiro.app/`.
+- O instalador macOS deve copiar a aplicacao para `~/Documents/Sistema Financeiro`, excluindo `data/`, `secure/`, `tests/`, `docs/`, `__pycache__/`, `.DS_Store` e `Sistema Financeiro.app/`.
 - O instalador macOS deve instalar `Sistema Financeiro.app` em `/Applications` e pedir permissao administrativa via macOS quando necessario.
 - O instalador Windows deve manter os dados locais fora do pacote e nao deve copiar dados de desenvolvimento.
 - Builds PyInstaller devem ser gerados no sistema operacional alvo; o build Windows deve ser feito em Windows, nao em macOS.
@@ -144,6 +148,9 @@ Nao ha rotas de API nem tabelas novas para distribuicao.
 - [x] Parametrizar os scripts de configuração de `hosts` para Windows e macOS/Linux.
 - [x] Atualizar a documentação de distribuição, servidor e ajuda interna para separar LAN local de servidor central.
 - [x] Adicionar testes estáticos e de configuração para impedir regressões de IP fixo e URL LAN inválida.
+- [x] Tornar `launcher.c` portátil e compilá-lo como binário universal no workflow macOS.
+- [x] Remover do repositório o binário pré-compilado, scripts administrativos privados e documentação operacional local; manter somente o guia público genérico.
+- [x] Adicionar gate CI para impedir caminhos, IPs e volumes da instalação privada em arquivos públicos de distribuição.
 
 Arquivos e diretorios afetados:
 
@@ -156,8 +163,8 @@ Arquivos e diretorios afetados:
 | `Sistema Financeiro - Distribuicao/Windows/` | Template do pacote instalavel Windows. |
 | `Sistema Financeiro - Distribuicao/Windows/Windows - X.Y.Z.zip` | Zip final Windows para artifact e GitHub Release. |
 | `Sistema Financeiro - Distribuicao/Linux/Linux Ubuntu - X.Y.Z.zip` | Zip final Linux Ubuntu para artifact e GitHub Release. |
-| `Sistema Financeiro.app/Contents/MacOS/launcher` | Referencia de launcher do app local, mas nao deve ser usado se apontar para caminho absoluto da maquina de desenvolvimento. |
-| `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/MacOS/launcher` | Launcher portatil do pacote macOS. |
+| `launcher.c` | Fonte canônica do launcher local macOS; não contém caminhos da máquina do mantenedor. |
+| `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/MacOS/launcher` | Binário universal gerado pelo workflow macOS; não versionado. |
 
 ## Critérios de aceite
 
@@ -171,6 +178,7 @@ Arquivos e diretorios afetados:
 - Dado qualquer pacote gerado, quando o zip for inspecionado, entao nao existem `__pycache__`, `.DS_Store`, `_CodeSignature` ou arquivos `._*`.
 - Dado o repositório de desenvolvimento, quando a pasta `Sistema Financeiro - Distribuicao/` for inspecionada, entao ela nao contem zips finais, runtimes PyInstaller, staging Linux ou árvore fonte antiga do app.
 - Dado o bundle `Sistema Financeiro.app` da distribuicao macOS, quando o binario `launcher` for inspecionado, entao ele referencia `$HOME/Documents/Sistema Financeiro` ou formato equivalente portatil, sem caminho absoluto da maquina do mantenedor.
+- Dado o build macOS, quando o launcher gerado for inspecionado com `lipo -info`, entao ele contém as arquiteturas `arm64` e `x86_64`.
 - Dado o pacote macOS gerado, quando inspecionado, entao o runtime principal e `Aplicativo/SistemaFinanceiro/SistemaFinanceiro` e nao `Aplicativo/app.py`.
 - Dado o pacote Windows gerado por GitHub Actions, quando inspecionado, entao o runtime principal e `Aplicativo/SistemaFinanceiro/SistemaFinanceiro.exe` e nao `Aplicativo/app.py`.
 - Dado o launcher Windows local, quando inspecionado, entao ele executa `SistemaFinanceiro.exe` e nao `python app.py`.
@@ -212,6 +220,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.16` — 2026-12-11 — O launcher macOS passa a ser fonte C portátil, compilado como binário universal no CI; o binário pré-compilado e os documentos/scripts operacionais privados deixam de ser publicados, e os exemplos públicos passam a usar placeholders.
 - `2.15` — 2026-12-11 — O inventário de vendors passa a separar hashes do arquivo versionado e do upstream, `scripts/verify-vendor.sh` entra nos três workflows, `web/vendor/` deixa de sofrer normalização de texto e bytecode Python rastreado é removido do índice.
 - `2.14` — 2026-12-11 — Workflows passam a forçar UTF-8 no Windows e atualizar as notas de Releases existentes antes de substituir assets; a spec de distribuição registra esses gates.
 - `2.13` — 2026-12-11 — Releases passam a publicar checksum SHA-256, bundle de assinatura keyless Sigstore, SBOM SPDX e atestado de proveniência GitHub para cada zip de plataforma.
@@ -231,7 +240,7 @@ Arquivos e diretorios afetados:
 - `1.9` — 2026-08-02 — Registrado que `landing-page/` e sua stack institucional ficam fora dos pacotes distribuíveis do app principal.
 - `1.8` — 2026-08-02 — Pacotes passam a manter apenas README de instalacao na raiz da plataforma, separado por execucao local e execucao em rede, removendo README de desenvolvimento de `Aplicativo/`.
 - `1.7` — 2026-07-27 — Pacote Windows gerado por GitHub Actions passa a ser montado em staging limpo com runtime PyInstaller, sem arvore fonte e com launchers apontando para `SistemaFinanceiro.exe`.
-- `1.6` — 2026-07-06 — Inclusao de servidor Linux em `sistema-financeiro.net:8030`, scripts de hosts para clientes e regras padrao de Host/Origin.
+- `1.6` — 2026-07-06 — Inclusao de servidor Linux em `DOMINIO_DO_SERVIDOR:8030`, scripts de hosts para clientes e regras padrao de Host/Origin.
 - `1.5` — 2026-07-04 — Normalizacao de hosts/origens permitidos documentada para modo rede e launchers LAN.
 - `1.4` — 2026-07-04 — Pacotes passam a documentar e entregar launchers separados para modo local e modo rede/LAN.
 - `1.3` — 2026-07-02 — Pacote macOS passa a usar runtime PyInstaller; build Windows PyInstaller documentado como dependente de ambiente Windows.
