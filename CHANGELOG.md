@@ -29,6 +29,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
   execução do código-fonte e builds reproduzíveis.
 - `cryptography` atualizado para `51.0.1`, com hashes SHA-256 regenerados
   para os requisitos runtime e de build.
+- Dependência transitiva `pefile==2024.8.26`, usada pelo PyInstaller no
+  Windows, adicionada ao `requirements-build.txt` com hashes SHA-256 para
+  manter `pip-audit --require-hashes` reproduzível em todos os runners.
 
 ### Changed
 
