@@ -33,7 +33,7 @@ Não abra uma Issue ou Discussion pública para uma vulnerabilidade não corrigi
 
 Prefira o recurso privado **Report a vulnerability** na aba Security do repositório:
 
-[Abrir um GitHub Security Advisory privado](https://github.com/sansquer77/Sistema-FInanceiro/security/advisories/new)
+[Abrir um GitHub Security Advisory privado](https://github.com/sansquer77/Sistema-Financeiro/security/advisories/new)
 
 Se o recurso não estiver disponível para a sua conta ou falhar, envie o relatório para [darksansquer@gmail.com](mailto:darksansquer@gmail.com), preferencialmente com o assunto `Vulnerabilidade de segurança — Sistema Financeiro`.
 

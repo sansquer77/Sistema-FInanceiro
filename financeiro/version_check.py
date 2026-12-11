@@ -90,7 +90,7 @@ def latest_version_info() -> dict[str, Any]:
         "current_version": APP_VERSION,
         "latest_version": latest_version,
         "update_available": _version_greater(latest_version, APP_VERSION),
-        "download_url": download_url or "https://github.com/sansquer77/Sistema-FInanceiro/releases",
-        "release_url": release_url or "https://github.com/sansquer77/Sistema-FInanceiro/releases",
+        "download_url": download_url or "https://github.com/sansquer77/Sistema-Financeiro/releases",
+        "release_url": release_url or "https://github.com/sansquer77/Sistema-Financeiro/releases",
         "landing_url": "https://sistemafinanceiropage.vercel.app/#downloads",
     }

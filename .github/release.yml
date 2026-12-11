@@ -19,6 +19,14 @@ changelog:
       labels:
         - security
         - privacy
+    - title: "Migração de dados"
+      labels:
+        - migration
+        - data-migration
+        - database
+        - schema
+        - breaking-change
+        - Semver-Major
     - title: "Documentação e manutenção"
       labels:
         - documentation

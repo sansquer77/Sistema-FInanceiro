@@ -149,6 +149,15 @@ jobs:
           archive: false
           if-no-files-found: error
 
+      - name: Validar e extrair notas da release
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.app-version.outputs.app_version }}
+          RELEASE_NOTES_PATH: ${{ runner.temp }}\release-notes.md
+        run: |
+          python .github/scripts/extract-release-notes.py "$env:APP_VERSION" |
+            Out-File -FilePath "$env:RELEASE_NOTES_PATH" -Encoding utf8
+
       - name: Publicar no GitHub Releases
         shell: pwsh
         env:
@@ -156,12 +165,13 @@ jobs:
           RELEASE_TAG: ${{ steps.app-version.outputs.release_tag }}
           APP_VERSION: ${{ steps.app-version.outputs.app_version }}
           ASSET_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}
+          RELEASE_NOTES_PATH: ${{ runner.temp }}\release-notes.md
         run: |
           gh release view "$env:RELEASE_TAG" *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create "$env:RELEASE_TAG" `
               --title "Sistema Financeiro $env:APP_VERSION" `
-              --notes "Pacotes oficiais do Sistema Financeiro $env:APP_VERSION."
+              --notes-file "$env:RELEASE_NOTES_PATH"
             if ($LASTEXITCODE -ne 0) {
               Write-Host "Release pode ter sido criada por outro workflow; verificando novamente."
             }
