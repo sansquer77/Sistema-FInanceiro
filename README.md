@@ -23,6 +23,8 @@ Página oficial: [sistemafinanceiro.app.br](https://sistemafinanceiro.app.br) ·
 
 O aplicativo foi projetado para ser **local-first**: o banco de dados principal fica no computador do usuário, os valores monetários são armazenados com precisão em centavos e o acesso externo é opcional. O backend usa Python sem framework web; o frontend usa HTML, CSS e JavaScript nativo, sem etapa de build.
 
+**Aviso de segurança:** o software é fornecido sem garantia e ainda não passou por auditoria de segurança independente. O banco SQLite principal não é criptografado em repouso por padrão; consulte o [guia de segurança e transparência de dados](docs/seguranca.md) antes de ativar integrações externas, IA remota, modo LAN ou backups.
+
 ## Baixe uma versão pronta
 
 Os pacotes oficiais gratuitos para [Windows, macOS e Linux estão disponíveis na página de download](https://sistemafinanceiro.app.br/download). Também é possível consultar o [histórico de versões e as notas das Releases no GitHub](../../releases).
@@ -43,6 +45,7 @@ Na primeira execução, o aplicativo cria automaticamente um banco SQLite vazio 
 - [Instruções de deploy em rede local ou servidor](README-deploy.md)
 - [Como obter ajuda e participar das Discussions](.github/SUPPORT.md)
 - [Política de segurança e reporte privado de vulnerabilidades](SECURITY.md)
+- [Guia de segurança e transparência de dados](docs/seguranca.md)
 - [Licença Apache 2.0](LICENSE)
 
 A documentação técnica cobre arquitetura, módulos, regras de negócio, segurança, distribuição e o processo de Spec Driven Development (SDD) usado neste repositório.

@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.12
+versao: 2.13
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.12` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.13` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -33,11 +33,13 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 3. O pacote exclui dados locais, testes, documentacao tecnica, caches, zips antigos, runtimes antigos e metadados desnecessarios.
 4. O workflow gera o zip final a partir da subpasta da plataforma, nomeado com o sistema operacional e a versão corrente do app.
 5. Os workflows oficiais publicam cada zip como artifact do GitHub Actions e como asset de GitHub Release para consumo pela Landing Page.
-6. No macOS, o novo usuario descompacta o zip, executa `Instalar Sistema Financeiro.command` e abre `Sistema Financeiro` pela pasta Aplicativos em modo local.
-7. No macOS, quando quiser acesso pela LAN, o usuario executa `~/Documents/Sistema Financeiro/Abrir Sistema Financeiro na Rede.command`.
-8. No Windows, o novo usuario descompacta o zip, executa `Instalar Sistema Financeiro.bat` e abre o app pelo atalho `Sistema Financeiro` em modo local.
-9. No Windows, quando quiser acesso pela LAN, o usuario abre o atalho `Sistema Financeiro Rede`.
-10. No primeiro uso, o app cria um banco SQLite vazio na pasta local de dados definida pelo instalador da plataforma.
+6. Antes da publicação, o workflow gera um checksum SHA-256, assina o zip com Cosign/Sigstore, gera um SBOM SPDX e registra um atestado de proveniência no GitHub.
+7. A GitHub Release publica o zip e seus arquivos laterais `.sha256`, `.sigstore.json` e `.spdx.json`; a proveniência fica verificável na aba Actions/Attestations.
+8. No macOS, o novo usuario descompacta o zip, executa `Instalar Sistema Financeiro.command` e abre `Sistema Financeiro` pela pasta Aplicativos em modo local.
+9. No macOS, quando quiser acesso pela LAN, o usuario executa `~/Documents/Sistema Financeiro/Abrir Sistema Financeiro na Rede.command`.
+10. No Windows, o novo usuario descompacta o zip, executa `Instalar Sistema Financeiro.bat` e abre o app pelo atalho `Sistema Financeiro` em modo local.
+11. No Windows, quando quiser acesso pela LAN, o usuario abre o atalho `Sistema Financeiro Rede`.
+12. No primeiro uso, o app cria um banco SQLite vazio na pasta local de dados definida pelo instalador da plataforma.
 
 ## Dados
 
@@ -64,6 +66,10 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 | `Sistema Financeiro - Distribuicao/Windows/Windows - X.Y.Z.zip` | arquivo zip | Zip final do Windows, gerado a partir de `Sistema Financeiro - Distribuicao/Windows/`, onde `X.Y.Z` vem de `financeiro/app_metadata.py`. |
 | `Sistema Financeiro - Distribuicao/Linux/` | diretorio gerado | Staging Linux criado pelo workflow. Não precisa ser versionado porque README e launchers Linux são gerados no próprio workflow. |
 | `Sistema Financeiro - Distribuicao/Linux/Linux Ubuntu - X.Y.Z.zip` | arquivo zip gerado | Zip final do Linux Ubuntu, gerado pelo workflow, onde `X.Y.Z` vem de `financeiro/app_metadata.py`. |
+| `SO - X.Y.Z.zip.sha256` | checksum | SHA-256 do zip correspondente, publicado como asset da GitHub Release. |
+| `SO - X.Y.Z.zip.sigstore.json` | bundle Sigstore | Assinatura keyless do zip, emitida pelo Cosign com identidade OIDC do workflow. |
+| `SO - X.Y.Z.zip.spdx.json` | SBOM SPDX | Inventário de componentes identificado no zip final, publicado como asset da GitHub Release. |
+| Atestado de proveniência | attestation GitHub | Registro assinado pelo GitHub/Sigstore que vincula o zip ao workflow, commit e evento que o geraram. |
 | `Sistema Financeiro - Distribuicao/INSTRUCOES-SERVIDOR.md` | arquivo | Fonte canônica do guia genérico de servidor Linux copiado para a raiz dos três pacotes. |
 
 ## Regras
@@ -116,6 +122,9 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - A geração manual de notas pelo GitHub pode usar .github/release.yml, mas a publicação oficial usa o trecho validado do CHANGELOG.md como fonte autoritativa para manter contexto de migração e segurança.
 - Os workflows oficiais devem publicar os zips como assets em GitHub Releases, usando a tag do push quando o evento for tag ou `vX.Y.Z` quando executados manualmente.
 - A publicação em GitHub Releases deve permitir sobrescrever o asset da mesma plataforma e versão para corrigir uma geração defeituosa sem alterar a URL final de consumo.
+- Cada workflow oficial deve publicar, junto do zip, um arquivo `.sha256` com o hash do próprio zip, um bundle `.sigstore.json` criado por assinatura keyless do Cosign e um SBOM `.spdx.json` gerado a partir do zip final.
+- Cada workflow oficial deve gerar um atestado de proveniência com `actions/attest@v4`, usando o zip como subject e as permissões OIDC, `attestations` e `artifact-metadata` somente no job de build.
+- A verificação local do checksum deve usar `sha256sum -c` no Linux ou `shasum -a 256 -c` no macOS; a assinatura deve ser verificada com `cosign verify-blob --bundle` e a proveniência com `gh attestation verify` no repositório oficial.
 - Cada workflow deve validar que o runtime PyInstaller inclui as dependências browser vendorizadas (`web/vendor/imask/`, `web/vendor/apexcharts/`) antes de publicar o pacote; a ausência de qualquer dependência aprovada falha o build.
 - Os workflows macOS, Windows e Linux devem instalar a versão fixada de `cryptography` antes do PyInstaller para incluir AES-256-GCM/scrypt usados pelos pacotes `.sfbackup`; o smoke test da release deve criar, validar e restaurar um pacote no sistema alvo.
 
@@ -171,6 +180,10 @@ Arquivos e diretorios afetados:
 - Dado o servidor Linux configurado com `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS` do operador, quando acessado pela URL publica configurada, entao as validacoes de Host e Origin aceitam a requisicao.
 - Dado o zip final de cada plataforma, quando `zip -T` for executado, entao a integridade do arquivo e confirmada.
 - Dado um pacote gerado por workflow oficial, quando o artifact e o asset da Release forem publicados, entao ambos usam o nome `SO - X.Y.Z.zip`, com `X.Y.Z` igual a `APP_VERSION`.
+- Dado um asset de Release, quando seu arquivo `.sha256` for verificado contra o zip correspondente, entao o digest publicado coincide com o digest calculado localmente.
+- Dado um asset de Release, quando seu bundle `.sigstore.json` for verificado com o Cosign e a identidade OIDC do repositório, entao a assinatura e o certificado correspondem ao workflow oficial.
+- Dado um zip de Release, quando `gh attestation verify` for executado contra `sansquer77/Sistema-Financeiro`, entao existe um atestado de proveniência para o digest do zip.
+- Dado um asset de Release, quando o SBOM `.spdx.json` for lido, entao ele e um documento SPDX valido e descreve o conteúdo do zip final.
 - Dado a Landing Page consumindo os downloads oficiais, quando consulta a GitHub Release da versao atual, entao encontra assets separados para macOS, Windows e Linux Ubuntu.
 - Dado o zip final macOS, quando os metadados forem inspecionados, entao `Instalar Sistema Financeiro.command` e `Contents/MacOS/launcher` estao executaveis.
 - Dado a pasta `Aplicativo/`, quando os arquivos Python forem compilados com `py_compile`, entao nao ha erro de sintaxe.
@@ -190,6 +203,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.13` — 2026-12-11 — Releases passam a publicar checksum SHA-256, bundle de assinatura keyless Sigstore, SBOM SPDX e atestado de proveniência GitHub para cada zip de plataforma.
 - `2.12` — 2026-12-11 — Release notes passam a ser extraídas e validadas a partir do CHANGELOG.md, exigindo as seções de Segurança e Migração de dados antes da publicação dos assets.
 - `2.11` — 2026-12-10 — Remove IP/domínio específicos dos defaults e scripts distribuíveis; corrige o launcher Windows com detecção de IPv4 ativo, propagação das allowlists e erro explícito sem rede; atualiza a documentação e adiciona testes de configuração.
 - `2.10` — 2026-11-17 — Templates Windows restaurados no repositório após remoção acidental da pasta versionada; diagnósticos do workflow confirmam staging do runtime já criado pela etapa de empacotamento.

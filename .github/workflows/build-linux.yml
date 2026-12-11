@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 jobs:
   build-linux:
@@ -208,6 +211,38 @@ jobs:
             fi
           done
 
+      - name: Gerar checksum SHA-256
+        env:
+          ASSET_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}
+        run: |
+          ASSET_DIR="$(dirname "$ASSET_PATH")"
+          ASSET_NAME="$(basename "$ASSET_PATH")"
+          (cd "$ASSET_DIR" && sha256sum "$ASSET_NAME" > "$ASSET_NAME.sha256")
+
+      - name: Instalar Cosign
+        uses: sigstore/cosign-installer@v4.0.0
+
+      - name: Assinar pacote com Sigstore
+        env:
+          ASSET_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}
+          SIGNATURE_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}.sigstore.json
+        run: |
+          cosign sign-blob "$ASSET_PATH" --bundle "$SIGNATURE_PATH" --yes
+
+      - name: Gerar SBOM SPDX
+        uses: anchore/sbom-action@v0
+        with:
+          file: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}
+          format: spdx-json
+          output-file: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Gerar atestado de proveniencia
+        uses: actions/attest@v4
+        with:
+          subject-path: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}
+
       - name: Publicar artifact
         uses: actions/upload-artifact@v7
         with:
@@ -229,6 +264,9 @@ jobs:
           RELEASE_TAG: ${{ steps.app-version.outputs.release_tag }}
           APP_VERSION: ${{ steps.app-version.outputs.app_version }}
           ASSET_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}
+          CHECKSUM_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}.sha256
+          SIGNATURE_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}.sigstore.json
+          SBOM_PATH: Sistema Financeiro - Distribuicao/Linux/${{ steps.app-version.outputs.asset_name }}.spdx.json
           RELEASE_NOTES_PATH: /tmp/release-notes.md
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -237,4 +275,4 @@ jobs:
               --notes-file "$RELEASE_NOTES_PATH" || true
           fi
           gh release view "$RELEASE_TAG" >/dev/null
-          gh release upload "$RELEASE_TAG" "$ASSET_PATH" --clobber
+          gh release upload "$RELEASE_TAG" "$ASSET_PATH" "$CHECKSUM_PATH" "$SIGNATURE_PATH" "$SBOM_PATH" --clobber

@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 jobs:
   build-windows:
@@ -141,6 +144,44 @@ jobs:
             }
           }
 
+      - name: Gerar checksum SHA-256
+        shell: pwsh
+        run: |
+          $assetPath = "artifact-output\${{ steps.app-version.outputs.asset_name }}"
+          $checksumPath = "$assetPath.sha256"
+          $assetName = Split-Path -Leaf $assetPath
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $assetPath).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText(
+            $checksumPath,
+            "$hash  $assetName`n",
+            [System.Text.Encoding]::ASCII
+          )
+
+      - name: Instalar Cosign
+        uses: sigstore/cosign-installer@v4.0.0
+
+      - name: Assinar pacote com Sigstore
+        shell: pwsh
+        env:
+          ASSET_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}
+          SIGNATURE_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}.sigstore.json
+        run: |
+          cosign sign-blob "$env:ASSET_PATH" --bundle "$env:SIGNATURE_PATH" --yes
+
+      - name: Gerar SBOM SPDX
+        uses: anchore/sbom-action@v0
+        with:
+          file: artifact-output/${{ steps.app-version.outputs.asset_name }}
+          format: spdx-json
+          output-file: artifact-output/${{ steps.app-version.outputs.asset_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Gerar atestado de proveniencia
+        uses: actions/attest@v4
+        with:
+          subject-path: artifact-output/${{ steps.app-version.outputs.asset_name }}
+
       - name: Publicar artifact
         uses: actions/upload-artifact@v7
         with:
@@ -165,6 +206,9 @@ jobs:
           RELEASE_TAG: ${{ steps.app-version.outputs.release_tag }}
           APP_VERSION: ${{ steps.app-version.outputs.app_version }}
           ASSET_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}
+          CHECKSUM_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}.sha256
+          SIGNATURE_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}.sigstore.json
+          SBOM_PATH: artifact-output/${{ steps.app-version.outputs.asset_name }}.spdx.json
           RELEASE_NOTES_PATH: ${{ runner.temp }}\release-notes.md
         run: |
           gh release view "$env:RELEASE_TAG" *> $null
@@ -180,4 +224,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
-          gh release upload "$env:RELEASE_TAG" "$env:ASSET_PATH" --clobber
+          gh release upload "$env:RELEASE_TAG" "$env:ASSET_PATH" "$env:CHECKSUM_PATH" "$env:SIGNATURE_PATH" "$env:SBOM_PATH" --clobber
