@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.19
+versao: 2.20
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.19` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.20` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -140,6 +140,7 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - Cada workflow deve validar que o runtime PyInstaller inclui as dependências browser vendorizadas (`web/vendor/imask/`, `web/vendor/apexcharts/`) antes de publicar o pacote; a ausência de qualquer dependência aprovada falha o build.
 - Os workflows macOS, Windows e Linux devem instalar a versão fixada de `cryptography` antes do PyInstaller para incluir AES-256-GCM/scrypt usados pelos pacotes `.sfbackup`; o smoke test da release deve criar, validar e restaurar um pacote no sistema alvo.
 - Os workflows macOS, Windows e Linux devem instalar exclusivamente `requirements-build.txt`, com versões fixadas de pip, PyInstaller, certifi, cryptography e dependências de empacotamento.
+- As dependências transitivas específicas de uma plataforma, como `pefile` exigida pelo PyInstaller no Windows, também devem ser declaradas com versão exata e hashes SHA-256 no arquivo de build.
 - Os workflows de auditoria e de empacotamento devem executar `pypa/gh-action-pip-audit` com a referência imutável do commit, auditando `requirements.txt` e `requirements-build.txt` com `require-hashes: true`; uma vulnerabilidade encontrada interrompe o job.
 - O código-fonte deve declarar suas dependências runtime em `requirements.txt`; os pacotes prontos não devem exigir uma instalação separada dessas bibliotecas.
 
@@ -229,6 +230,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.20` — 2026-12-11 — A dependência transitiva `pefile`, usada pelo PyInstaller no Windows, passa a ser explicitamente fixada e hash-pinnada para que o `pip-audit` com `require-hashes` funcione em todos os runners.
 - `2.19` — 2026-12-11 — O fallback administrativo do instalador macOS deixa de interpolar `APP_SOURCE` no shell privilegiado; o caminho passa como argumento ao AppleScript e é protegido com `quoted form of`, com teste de regressão contra injeção de comando. A correção integra a versão de produto `2.2.2`.
 - `2.18` — 2026-12-11 — `cryptography` é atualizado para `51.0.1` com hashes regenerados; a auditoria obrigatória de `requirements.txt` e `requirements-build.txt` passa a rodar em PRs, pushes, agenda semanal e antes dos três builds de release.
 - `2.17` — 2026-12-11 — Dependências runtime e de build foram declaradas em arquivos separados com versões fixadas; a documentação de operação passa a apontar para o inventário de endpoints e para a verificação manual de atualização.

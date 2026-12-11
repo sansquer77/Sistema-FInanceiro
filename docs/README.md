@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.75
+versao: 16.76
 atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
@@ -176,6 +176,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.76` — 2026-12-11 — [[distribuição]] v2.20 fixa `pefile`, dependência transitiva do PyInstaller no Windows, com hashes para destravar a auditoria de dependências em todos os runners.
 - `16.75` — 2026-12-11 — [[specs/sobre-app]] v1.16 e [[distribuição]] v2.19 identificam a versão corrigida do produto como `2.2.2`, com a correção do GHSA-qpv9-v244-pjr7 no instalador macOS.
 - `16.74` — 2026-12-11 — [[distribuição]] v2.19 corrige a passagem de caminhos no fallback administrativo do instalador macOS e adiciona regressão contra injeção de shell privilegiado.
 - `16.73` — 2026-12-11 — [[distribuição]] v2.18 atualiza `cryptography` para 51.0.1, regenera hashes e adiciona auditoria obrigatória de dependências aos workflows de PR, agenda e release.
