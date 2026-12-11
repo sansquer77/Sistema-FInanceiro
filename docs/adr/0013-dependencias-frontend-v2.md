@@ -2,8 +2,8 @@
 tipo: adr
 area: frontend-v2
 status: implementado
-versao: 1.4
-atualizado: 2026-09-04
+versao: 1.5
+atualizado: 2026-12-11
 relacionados:
   - "[[0002-modularizacao-frontend]]"
   - "[[0008-licenca-apache-2-0]]"
@@ -17,7 +17,7 @@ aliases: ["Dependências do frontend v2", "ApexCharts, IMask e Command Palette"]
 # ADR-0013 — Dependências e primitives do frontend v2
 
 > [!info] Status
-> **implementado** · área: `frontend-v2` · atualizado em 2026-09-04 · relacionados: [[0002-modularizacao-frontend]], [[0008-licenca-apache-2-0]], [[../specs/frontend-fundacao-v2]], [[../distribuição]], [[../design/design-system]]
+> **implementado** · versão: `1.5` · área: `frontend-v2` · atualizado em 2026-12-11 · relacionados: [[0002-modularizacao-frontend]], [[0008-licenca-apache-2-0]], [[../specs/frontend-fundacao-v2]], [[../distribuição]], [[../design/design-system]]
 
 ## Contexto
 
@@ -67,8 +67,11 @@ Esta medida não comprova a resolução dos recarregamentos. Além do descarte d
 ## Empacotamento e cadeia de fornecimento
 
 - Dependências browser ficam em `web/vendor/<biblioteca>/<versao>/` ou estrutura equivalente explícita.
-- Cada dependência deve incluir versão, URL de origem, hash SHA-256 e licença no inventário de terceiros.
+- Cada dependência deve incluir versão, URL de origem, hash SHA-256 do arquivo versionado, hash do artefato upstream e licença no inventário de terceiros.
+- Transformações inevitáveis, como renomear um arquivo interno do pacote ou remover uma referência a source map, devem ser registradas no inventário; o manifesto `web/vendor/SHA256SUMS` verifica os bytes efetivamente versionados.
 - A atualização de um artefato vendorizado exige revisão de licença, notas de versão e testes de regressão.
+- `scripts/verify-vendor.sh` deve rodar nos três workflows de distribuição antes do empacotamento; divergência deve falhar o build.
+- O Git não deve normalizar os arquivos vendorizados: `web/vendor/** -text` é uma regra obrigatória de `.gitattributes`.
 - O app não faz download dessas dependências em runtime e continua plenamente funcional offline.
 - Código vendorizado não é editado manualmente; customizações ficam nos adaptadores locais.
 
@@ -100,6 +103,7 @@ Esta medida não comprova a resolução dos recarregamentos. Além do descarte d
 
 ## Changelog
 
+- `1.5` — 2026-12-11 — Inventário de terceiros passa a separar hash do arquivo versionado e do upstream, registrar transformações e validar os bytes pelo CI com `scripts/verify-vendor.sh`.
 - `1.4` — 2026-09-04 — Command Palette nativa implementada em `web/modules/command-palette.js` com contrato de experiência cmdk (busca, agrupamento, teclado, foco) sem React; comandos delegam a ações existentes e não executam operações destrutivas diretamente.
 - `1.3` — 2026-09-04 — IMask fixado na versão 7.6.1, vendorizado em `web/vendor/imask/7.6.1/` e integrado via `web/modules/input-mask.js`; adaptador preserva formato brasileiro enviado ao backend e gerencia ciclo de vida em formulários dinâmicos/logout.
 - `1.2` — 2026-08-31 — Suspensão/restauração centralizada por `hidden`, com limpeza de configurações na remoção e no reset da sessão.

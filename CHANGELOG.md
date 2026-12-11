@@ -21,6 +21,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Integridade de pacotes nas releases: checksum SHA-256, assinatura keyless
   Sigstore/Cosign, SBOM SPDX e atestado de proveniência do GitHub para cada
   plataforma.
+- Verificação de integridade dos assets browser vendorizados com hashes dos
+  bytes versionados, manifesto `web/vendor/SHA256SUMS` e gate nos três
+  workflows de distribuição.
 
 ### Changed
 

@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.68
+versao: 16.69
 atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
@@ -176,6 +176,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.69` — 2026-12-11 — [[distribuição]] v2.15 e [[adr/0013-dependencias-frontend-v2]] v1.5 passam a verificar os bytes dos vendors no CI, separar hashes upstream/repositório e preservar os fins de linha vendorizados; bytecode Python rastreado foi removido.
 - `16.68` — 2026-12-11 — Adicionado [[seguranca]], guia público sobre localização dos dados, criptografia, tráfego externo, IA, backups, limitações e ausência de garantia/auditoria independente.
 - `16.67` — 2026-12-11 — Adicionado o CHANGELOG público, reconstruído a partir das tags, commits e PRs da linha 2.x, com validação obrigatória das seções Segurança e Migração de dados nas releases.
 - `16.66` — 2026-12-11 — Adicionada a política raiz [[../SECURITY|SECURITY.md]], alinhada ao modo local-first/LAN, às fronteiras de autenticação, backups, IA configurável e distribuição, com canal privado de reporte.

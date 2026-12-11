@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.14
+versao: 2.15
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.14` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.15` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -79,6 +79,9 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - O pacote nao deve conter nenhum arquivo ou subdiretorio de `tests/`.
 - Dependências browser aprovadas da v2 devem ser incluídas como assets vendorizados locais, nunca buscadas por CDN durante a execução.
 - Cada asset de terceiro incluído deve ter versão exata, origem, hash SHA-256 e licença registrados em inventário distribuível; o texto de licença exigido acompanha o pacote.
+- `web/vendor/SHA256SUMS` deve registrar o SHA-256 dos bytes efetivamente versionados; `web/vendor/THIRD_PARTY.md` deve registrar separadamente o artefato upstream e qualquer transformação aplicada.
+- `scripts/verify-vendor.sh` deve ser executado nos workflows Linux, macOS e Windows antes do empacotamento; qualquer divergência de hash deve interromper o build.
+- Arquivos em `web/vendor/` não devem sofrer normalização automática de fim de linha pelo Git (`web/vendor/** -text` em `.gitattributes`).
 - `node_modules`, lockfiles e ferramentas de build não entram no pacote final; somente os artefatos browser aprovados e seus avisos de licença.
 - O pacote final nao deve conter a pasta `docs/`; a documentacao tecnica fica apenas no repositorio de desenvolvimento.
 - O pacote final nao deve conter arquivos, assets, dependencias ou configuracoes da Landing Page institucional; ela vive em repositório separado (`/Users/sansquer/Documents/GitHub/sistemafinanceiropage`) e nao faz parte do app instalavel.
@@ -186,6 +189,8 @@ Arquivos e diretorios afetados:
 - Dado um asset de Release, quando seu bundle `.sigstore.json` for verificado com o Cosign e a identidade OIDC do repositório, entao a assinatura e o certificado correspondem ao workflow oficial.
 - Dado um zip de Release, quando `gh attestation verify` for executado contra `sansquer77/Sistema-Financeiro`, entao existe um atestado de proveniência para o digest do zip.
 - Dado um asset de Release, quando o SBOM `.spdx.json` for lido, entao ele e um documento SPDX valido e descreve o conteúdo do zip final.
+- Dado um checkout do repositório, quando `scripts/verify-vendor.sh` for executado, entao os hashes de todos os arquivos browser vendorizados registrados em `web/vendor/SHA256SUMS` coincidem com os bytes locais.
+- Dado um workflow de build de qualquer plataforma, quando a verificação dos vendors falhar, entao o empacotamento não começa nem publica um artefato.
 - Dado um rebuild de pacote para uma tag que já possui Release, quando o workflow concluir, entao o corpo da Release corresponde à seção validada do `CHANGELOG.md`.
 - Dado um workflow Windows que extraia notas com acentos, quando o arquivo for consumido pelo PowerShell, entao os caracteres UTF-8 permanecem íntegros.
 - Dado a Landing Page consumindo os downloads oficiais, quando consulta a GitHub Release da versao atual, entao encontra assets separados para macOS, Windows e Linux Ubuntu.
@@ -207,6 +212,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.15` — 2026-12-11 — O inventário de vendors passa a separar hashes do arquivo versionado e do upstream, `scripts/verify-vendor.sh` entra nos três workflows, `web/vendor/` deixa de sofrer normalização de texto e bytecode Python rastreado é removido do índice.
 - `2.14` — 2026-12-11 — Workflows passam a forçar UTF-8 no Windows e atualizar as notas de Releases existentes antes de substituir assets; a spec de distribuição registra esses gates.
 - `2.13` — 2026-12-11 — Releases passam a publicar checksum SHA-256, bundle de assinatura keyless Sigstore, SBOM SPDX e atestado de proveniência GitHub para cada zip de plataforma.
 - `2.12` — 2026-12-11 — Release notes passam a ser extraídas e validadas a partir do CHANGELOG.md, exigindo as seções de Segurança e Migração de dados antes da publicação dos assets.

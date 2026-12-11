@@ -21,6 +21,9 @@ jobs:
       - name: Baixar repositorio
         uses: actions/checkout@v5
 
+      - name: Verificar integridade dos vendors browser
+        run: bash scripts/verify-vendor.sh
+
       - name: Configurar Python
         uses: actions/setup-python@v6
         with:
