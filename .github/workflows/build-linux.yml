@@ -21,6 +21,12 @@ jobs:
       - name: Baixar repositorio
         uses: actions/checkout@v5
 
+      - name: Verificar integridade dos vendors browser
+        run: bash scripts/verify-vendor.sh
+
+      - name: Verificar identificadores privados
+        run: bash .github/scripts/check-public-identifiers.sh
+
       - name: Configurar Python
         uses: actions/setup-python@v6
         with:
@@ -91,7 +97,8 @@ jobs:
           set -euo pipefail
 
           SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-          export APP_URL="${APP_URL:-https://sistema-financeiro.net:8030}"
+          export APP_PORT="${APP_PORT:-8010}"
+          export APP_URL="${APP_URL:-http://127.0.0.1:${APP_PORT}}"
 
           if command -v xdg-open >/dev/null 2>&1; then
             xdg-open "$APP_URL" >/dev/null 2>&1 &

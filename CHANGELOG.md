@@ -21,6 +21,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Integridade de pacotes nas releases: checksum SHA-256, assinatura keyless
   Sigstore/Cosign, SBOM SPDX e atestado de proveniência do GitHub para cada
   plataforma.
+- Verificação de integridade dos assets browser vendorizados com hashes dos
+  bytes versionados, manifesto `web/vendor/SHA256SUMS` e gate nos três
+  workflows de distribuição.
 
 ### Changed
 
@@ -28,6 +31,10 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
   suporte e Discussions.
 - Workflows de release preservam UTF-8 no Windows e reaplicam as notas
   validadas do CHANGELOG quando a Release já existe.
+- O launcher macOS passa a ser compilado no CI como binário universal, sem
+  binário pré-compilado ou caminhos pessoais no repositório; a documentação
+  operacional privada fica localmente ignorada e os guias públicos usam
+  placeholders.
 
 ### Segurança
 

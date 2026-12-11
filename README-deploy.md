@@ -19,10 +19,10 @@ Cenário mais simples para várias pessoas da mesma casa acessarem o app pelo ce
 - **macOS**: execute `~/Documents/Sistema Financeiro/Abrir Sistema Financeiro na Rede.command`.
 - **Windows**: abra o atalho `Sistema Financeiro Rede`.
 
-Depois de iniciado nesse modo, descubra o IP do computador na rede local (ex.: `192.168.1.50`) e acesse de outro dispositivo pelo navegador:
+Depois de iniciado nesse modo, descubra o IP do computador na rede local (ex.: `IP_DA_MAQUINA`) e acesse de outro dispositivo pelo navegador:
 
 ```text
-http://192.168.1.50:8010
+http://IP_DA_MAQUINA:8010
 ```
 
 > [!warning] Use apenas em rede confiável
@@ -36,7 +36,7 @@ Se algum dispositivo não conseguir acessar pelo IP, confira se o firewall do co
 
 Continua sendo um cenário de **rede local** — a diferença é que, em vez do app depender do computador de uma pessoa estar ligado, ele roda de forma centralizada em uma máquina Linux dedicada (ex.: um mini PC ou servidor doméstico sempre ligado), acessível por um domínio próprio e HTTPS para qualquer dispositivo da rede, sem precisar saber o IP de ninguém.
 
-Os exemplos abaixo usam como referência um servidor em `192.168.1.212`, acessado por `https://sistema-financeiro.net:8030` — ajuste domínio, IP e porta para o seu caso.
+Os exemplos abaixo usam como referência um servidor em `IP_DO_SERVIDOR`, acessado por `https://DOMINIO_DO_SERVIDOR:8030` — ajuste domínio, IP e porta para o seu caso.
 
 > [!note] Acesso fora da rede local
 > Este guia cobre o servidor rodando dentro da rede local. Se você também quiser acessá-lo de fora de casa (pela internet), é preciso expor a porta do servidor no roteador (port forwarding) — o que está fora do escopo deste guia e exige atenção extra à segurança (HTTPS obrigatório, firewall, atualizações do servidor em dia).
@@ -47,7 +47,7 @@ Os exemplos abaixo usam como referência um servidor em `192.168.1.212`, acessad
 |---|---|
 | `APP_HOST` | Interface em que o backend escuta. Use `127.0.0.1` quando houver proxy reverso na frente (recomendado) e `0.0.0.0` apenas se for expor o backend diretamente, sem proxy. |
 | `APP_PORT` | Porta interna do backend. Padrão: `8010`. |
-| `APP_URL` | URL pública usada pelo app. Ex.: `https://sistema-financeiro.net:8030`. |
+| `APP_URL` | URL pública usada pelo app. Ex.: `https://DOMINIO_DO_SERVIDOR:8030`. |
 | `APP_ALLOWED_HOSTS` | Hosts aceitos no header `Host`, em CSV. Entradas sem porta também aceitam `APP_PORT`. |
 | `APP_ALLOWED_ORIGINS` | Origens aceitas para requisições que alteram dados, em CSV. |
 | `SISTEMA_FINANCEIRO_DATA_DIR` | Pasta dos dados locais. Opcional — só defina se quiser mudar o local padrão. |
@@ -56,10 +56,10 @@ Os exemplos abaixo usam como referência um servidor em `192.168.1.212`, acessad
 URLs aceitas por padrão pelo backend (ajuste as variáveis acima para domínios, IPs ou portas diferentes destes):
 
 - `http://sistema-financeiro.localhost:8010`
-- `https://sistema-financeiro.net:8030`
-- `http://sistema-financeiro.net:8030`
-- `https://192.168.1.212:8030`
-- `http://192.168.1.212:8030`
+- `https://DOMINIO_DO_SERVIDOR:8030`
+- `http://DOMINIO_DO_SERVIDOR:8030`
+- `https://IP_DO_SERVIDOR:8030`
+- `http://IP_DO_SERVIDOR:8030`
 
 ### 2. Serviço systemd
 
@@ -78,9 +78,9 @@ WorkingDirectory=/opt/sistema-financeiro
 
 Environment=APP_HOST=127.0.0.1
 Environment=APP_PORT=8010
-Environment=APP_URL=https://sistema-financeiro.net:8030
-Environment=APP_ALLOWED_HOSTS=sistema-financeiro.net,sistema-financeiro.net:8030,192.168.1.212,192.168.1.212:8030
-Environment=APP_ALLOWED_ORIGINS=https://sistema-financeiro.net:8030,http://sistema-financeiro.net:8030,https://192.168.1.212:8030,http://192.168.1.212:8030
+Environment=APP_URL=https://DOMINIO_DO_SERVIDOR:8030
+Environment=APP_ALLOWED_HOSTS=DOMINIO_DO_SERVIDOR,DOMINIO_DO_SERVIDOR:8030,IP_DO_SERVIDOR,IP_DO_SERVIDOR:8030
+Environment=APP_ALLOWED_ORIGINS=https://DOMINIO_DO_SERVIDOR:8030,http://DOMINIO_DO_SERVIDOR:8030,https://IP_DO_SERVIDOR:8030,http://IP_DO_SERVIDOR:8030
 Environment=SISTEMA_FINANCEIRO_CONFIG_KEY_PATH=/etc/sistema-financeiro/config.key
 
 ExecStart=/usr/bin/python3 /opt/sistema-financeiro/app.py
@@ -106,7 +106,7 @@ Salve como `/etc/nginx/sites-available/sistema-financeiro`:
 ```nginx
 server {
     listen 8030 ssl;
-    server_name sistema-financeiro.net 192.168.1.212;
+    server_name DOMINIO_DO_SERVIDOR IP_DO_SERVIDOR;
 
     ssl_certificate /etc/ssl/certs/sistema-financeiro.crt;
     ssl_certificate_key /etc/ssl/private/sistema-financeiro.key;
@@ -136,7 +136,7 @@ sudo systemctl reload nginx
 
 ### 4. Configurar os dispositivos clientes
 
-Para os dispositivos acessarem pelo domínio (`sistema-financeiro.net`) em vez do IP puro, é preciso mapear o domínio para o IP do servidor em cada dispositivo — normalmente editando o arquivo `hosts` do sistema operacional.
+Para os dispositivos acessarem pelo domínio (`DOMINIO_DO_SERVIDOR`) em vez do IP puro, é preciso mapear o domínio para o IP do servidor em cada dispositivo — normalmente editando o arquivo `hosts` do sistema operacional.
 
 **macOS e Linux** — o pacote macOS inclui um script pronto para isso:
 
@@ -154,7 +154,7 @@ sudo ./configurar_mac.sh
 Depois de configurado, acesse de qualquer dispositivo:
 
 ```text
-https://sistema-financeiro.net:8030
+https://DOMINIO_DO_SERVIDOR:8030
 ```
 
 > [!note] Certificado autoassinado

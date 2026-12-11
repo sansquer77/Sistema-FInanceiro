@@ -46,7 +46,7 @@ Use este modo quando outros computadores ou celulares da mesma rede Wi-Fi/LAN pr
 
 3. O terminal mostrara a URL da rede local, por exemplo:
 
-   `http://192.168.1.25:8010`
+   `http://IP_DA_MAQUINA:8010`
 
 4. Nos outros dispositivos, abra essa URL no navegador.
 
@@ -106,7 +106,7 @@ Se outro processo estiver usando a porta `8010`, encerre esse processo antes de 
 
 No modo rede, a URL usa o IP local detectado do Mac, por exemplo:
 
-`http://192.168.1.25:8010`
+`http://IP_DA_MAQUINA:8010`
 
 O launcher preenche automaticamente `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWED_ORIGINS` com esse IP. Se nao houver uma interface de rede elegivel, ele informa o problema e nao inicia silenciosamente uma URL invalida.
 
@@ -115,7 +115,7 @@ O launcher preenche automaticamente `APP_URL`, `APP_ALLOWED_HOSTS` e `APP_ALLOWE
 O script `configurar_mac.sh` e opcional e serve apenas para mapear um dominio de um servidor central no arquivo `hosts` do macOS/Linux. Ele solicita os valores do operador ou pode recebe-los como argumentos:
 
 ```bash
-sudo ./configurar_mac.sh 192.168.1.50 financas.exemplo.com 8030
+sudo ./configurar_mac.sh IP_DO_SERVIDOR financas.exemplo.com 8030
 ```
 
 Use o IP, dominio e porta definidos pelo operador da instalacao.

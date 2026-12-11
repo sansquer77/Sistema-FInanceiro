@@ -25,11 +25,11 @@ A Landing Page institucional tem outro objetivo: apresentar o produto publicamen
 
 Essa página não é parte do runtime local do app, não acessa SQLite, `data/`, sessões, API local ou homologação, e não deve entrar nos pacotes instaláveis.
 
-Em 2026-08-03, a decisão evoluiu: em vez de manter a landing como subprojeto dentro deste repositório, ela passa a ter um repositório próprio no GitHub, com cópia local em `/Users/sansquer/Documents/GitHub/sistemafinanceiropage`.
+Em 2026-08-03, a decisão evoluiu: em vez de manter a landing como subprojeto dentro deste repositório, ela passa a ter um repositório próprio no GitHub, com cópia local em `sistemafinanceiropage`.
 
 ## Decisão
 
-Tratar `/Users/sansquer/Documents/GitHub/sistemafinanceiropage` como o repositório canônico da Landing Page institucional.
+Tratar `sistemafinanceiropage` como o repositório canônico da Landing Page institucional.
 
 Esse projeto separado pode usar stack própria de landing page, incluindo Next.js, React, Tailwind, dependências npm e configuração de build/deploy própria para Vercel.
 

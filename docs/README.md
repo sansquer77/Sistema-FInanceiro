@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.68
+versao: 16.70
 atualizado: 2026-12-11
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
@@ -43,7 +43,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[glossario]] | Vocabulário de domínio com links para as specs onde cada conceito é definido. |
 | [[qualidade-codigo]] | Fronteiras de responsabilidade, sinais de alerta e regras de organização do código. |
 | [[distribuição]] | Regras de geração, limpeza, instalação e validação dos pacotes macOS e Windows. |
-| [[server]] | Provisionamento, operação, deploy e recuperação da instalação Linux com systemd e Nginx. |
+| [`README-deploy.md`](../README-deploy.md) | Guia público e genérico de rede local e servidor Linux com systemd e Nginx. A documentação operacional privada permanece fora do repositório. |
 | [Política de segurança](../SECURITY.md) | Escopo de segurança, propriedades esperadas, versões suportadas e canal privado para vulnerabilidades. |
 | [[seguranca]] | Transparência sobre dados locais, criptografia, tráfego externo, IA, backups, limitações e modelo de ameaças. |
 | [Changelog público](../CHANGELOG.md) | Histórico de versões 2.x, compatibilidade, segurança e migração de dados por release. |
@@ -176,6 +176,8 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.70` — 2026-12-11 — [[distribuição]] v2.16 torna o launcher macOS universal e reproduzível no CI, remove binários pré-compilados e material operacional privado do repositório e mantém o guia público de deploy com placeholders.
+- `16.69` — 2026-12-11 — [[distribuição]] v2.15 e [[adr/0013-dependencias-frontend-v2]] v1.5 passam a verificar os bytes dos vendors no CI, separar hashes upstream/repositório e preservar os fins de linha vendorizados; bytecode Python rastreado foi removido.
 - `16.68` — 2026-12-11 — Adicionado [[seguranca]], guia público sobre localização dos dados, criptografia, tráfego externo, IA, backups, limitações e ausência de garantia/auditoria independente.
 - `16.67` — 2026-12-11 — Adicionado o CHANGELOG público, reconstruído a partir das tags, commits e PRs da linha 2.x, com validação obrigatória das seções Segurança e Migração de dados nas releases.
 - `16.66` — 2026-12-11 — Adicionada a política raiz [[../SECURITY|SECURITY.md]], alinhada ao modo local-first/LAN, às fronteiras de autenticação, backups, IA configurável e distribuição, com canal privado de reporte.
@@ -188,13 +190,13 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 - `16.59` — 2026-11-27 — [[specs/consultor]] v2.60 e [[adr/0019-inferencia-local-webllm]] v1.3 sincronizam a tela de Preferências com preparos locais em segundo plano, cancelam o polling ao sair, forçam nova leitura ao retornar e incluem o source map do WebLLM.
 - `16.58` — 2026-11-27 — [[specs/consultor]] v2.59 e [[adr/0019-inferencia-local-webllm]] v1.2 atualizam o WebLLM para 0.2.89, tornam o engine cancelável/single-flight, encerram falhas do Worker rapidamente, evitam o fallback automático pelo Worker no Safari e usam Qwen3 0.6B como fallback de memória.
 
-- `16.53` — 2026-11-27 — [[specs/Update Server]] v1.6 e [[server]] v1.10 corrigem a cópia de caminho Unicode para o volume Linux Endor montado no macOS, evitando falha `chflags`.
+- `16.53` — 2026-11-27 — [[specs/Update Server]] v1.6 e especificação operacional local v1.10 corrigem a cópia de caminho Unicode para o staging Linux do operador montado no macOS, evitando falha `chflags`.
 - `16.54` — 2026-11-27 — [[specs/consultor]] v2.56 remove a referência fixa ao Edge nas mensagens de falha do adaptador WebGPU.
 - `16.55` — 2026-11-27 — [[specs/score-saude-financeira]] v3.9 corrige o alinhamento do botão **Ver análise** no card de Saúde Financeira do Cockpit.
 - `16.56` — 2026-11-27 — [[specs/consultor]] v2.57 corrige os controles do modelo local que permaneciam desabilitados após o engine ficar pronto.
 - `16.57` — 2026-11-27 — [[specs/consultor]] v2.58 encerra preparos locais pendurados após 60 segundos e reabilita os controles do modelo.
 - `16.52` — 2026-11-27 — [[specs/tendencias-saude-financeira]] v2.34 corrige a separação de listas numeradas retornadas pela IA na tela de Tendências.
-- `16.51` — 2026-11-27 — [[specs/Update Server]] v1.5 e [[server]] v1.9 corrigem a sincronização de `docs/distribuição.md` entre a homologação e o volume Endor com normalizações Unicode diferentes.
+- `16.51` — 2026-11-27 — [[specs/Update Server]] v1.5 e especificação operacional local v1.9 corrigem a sincronização de `docs/distribuição.md` entre a homologação e o staging do operador com normalizações Unicode diferentes.
 - `16.50` — 2026-11-26 — [[specs/consultor]] v2.55 otimiza os prompts dos cards e compacta a série histórica do Score, mantendo a janela de 12 meses abaixo do orçamento local.
 - `16.49` — 2026-11-26 — [[specs/consultor]] v2.54 e [[adr/0021-janela-contexto-local-consultor]] v0.5 compactam o contexto da Análise da Carteira para IA local e remota, preservando agregados e totais omitidos.
 - `16.48` — 2026-11-26 — [[specs/consultor]] v2.53 corrige o contexto do card de Ralos Financeiros, incluindo série da janela, valores de orçamento e proteção contra ranking sem dados.
@@ -331,13 +333,13 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 - `12.57` — 2026-09-11 — [[specs/investimentos-portfolio]] v2.63 faz o resgate descontar atomicamente o valor bruto do valor manual e padroniza a exibição de cripto e stablecoins com oito casas.
 - `12.56` — 2026-09-11 — [[specs/sobre-app]] v1.12 registra o incremento PATCH do produto para `2.0.1` após a correção de resgates fracionários do Portfólio.
 - `12.55` — 2026-09-11 — [[specs/investimentos-portfolio]] v2.62 e [[specs/migracao-banco-v2]] v1.8 corrigem resgates fracionários e elevam quantidades do Portfólio a oito casas no schema `20003`.
-- `12.54` — 2026-09-06 — [[distribuição]] v2.8 adiciona aos três pacotes um guia genérico de servidor Linux, separado da configuração operacional pessoal em [[server]].
-- `12.53` — 2026-09-06 — [[specs/Update Server]] v1.4 e [[server]] v1.6 removem a validação privilegiada duplicada no cliente, mantendo a confirmação no script remoto.
-- `12.52` — 2026-09-06 — [[specs/Update Server]] v1.3 e [[server]] v1.5 endurecem o pipeline `deploysf` com exclusões simétricas, sincronização limpa, recuperação de falha e validação do serviço.
-- `12.51` — 2026-09-06 — [[server]] v1.4 documenta a atualização manual do script remoto sem modificar a rotina habitual do `deploysf`.
-- `12.50` — 2026-09-06 — [[specs/Update Server]] v1.2 e [[server]] v1.3 versionam o script remoto e protegem `data/`, `secure/` e `.venv/` no deploy Linux.
-- `12.49` — 2026-09-06 — [[server]] v1.2 e [[specs/Update Server]] v1.1 passam a refletir o pipeline real de promoção controlada e o script remoto efetivamente instalado.
-- `12.48` — 2026-09-06 — [[server]] v1.1 fecha montagem persistente do Endor, primeira carga, dependência `cryptography`, firewall, script remoto de deploy, criação automática de `data/` e autenticação SSH dedicada.
+- `12.54` — 2026-09-06 — [[distribuição]] v2.8 adiciona aos três pacotes um guia genérico de servidor Linux, separado da configuração operacional pessoal em especificação operacional local.
+- `12.53` — 2026-09-06 — [[specs/Update Server]] v1.4 e especificação operacional local v1.6 removem a validação privilegiada duplicada no cliente, mantendo a confirmação no script remoto.
+- `12.52` — 2026-09-06 — [[specs/Update Server]] v1.3 e especificação operacional local v1.5 endurecem o pipeline `procedimento de deploy do operador` com exclusões simétricas, sincronização limpa, recuperação de falha e validação do serviço.
+- `12.51` — 2026-09-06 — especificação operacional local v1.4 documenta a atualização manual do script remoto sem modificar a rotina habitual do `procedimento de deploy do operador`.
+- `12.50` — 2026-09-06 — [[specs/Update Server]] v1.2 e especificação operacional local v1.3 versionam o script remoto e protegem `data/`, `secure/` e `.venv/` no deploy Linux.
+- `12.49` — 2026-09-06 — especificação operacional local v1.2 e [[specs/Update Server]] v1.1 passam a refletir o pipeline real de promoção controlada e o script remoto efetivamente instalado.
+- `12.48` — 2026-09-06 — especificação operacional local v1.1 fecha montagem persistente do staging do operador, primeira carga, dependência `cryptography`, firewall, script remoto de deploy, criação automática de `data/` e autenticação SSH dedicada.
 - `12.47` — 2026-09-05 — Backup completo da instalação implementado e colocado em revisão: pacote `.sfbackup` AES-256-GCM, política multiusuário, cópia SQLite online, retenção, automação na abertura e restauração com salvaguarda.
 - `12.46` — 2026-09-05 — Reforçado no tema claro o degradê vertical compartilhado pelos gráficos de Contas, Cartões e Evolução de Relatórios, preservando término suave e leitura das linhas.
 - `12.45` — 2026-09-05 — Gráficos de saldo de Contas e evolução de Faturas passam a compartilhar com a Evolução de Relatórios a área vertical contínua do ApexCharts e a mesma família cromática entre realizado e previsão.

@@ -27,7 +27,6 @@ echo "$DEST_DIR"
   --exclude 'docs/' \
   --exclude '__pycache__/' \
   --exclude '.DS_Store' \
-  --exclude 'launcher_distribuicao.c' \
   --exclude 'Sistema Financeiro.app/' \
   "$SOURCE_DIR/" "$DEST_DIR/"
 

@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_LAUNCHER = ROOT / "Sistema Financeiro - Distribuicao" / "Windows" / "Aplicativo" / "Abrir Sistema Financeiro.bat"
 WINDOWS_HOSTS = ROOT / "Sistema Financeiro - Distribuicao" / "Windows" / "configurar_windows.ps1"
 MACOS_HOSTS = ROOT / "Sistema Financeiro - Distribuicao" / "MacOS" / "configurar_mac.sh"
+MACOS_LAUNCHER_SOURCE = ROOT / "launcher.c"
+MACOS_WORKFLOW = ROOT / ".github" / "workflows" / "build-macos.yml"
 
 
 class NetworkDistributionTests(unittest.TestCase):
@@ -52,6 +54,21 @@ class NetworkDistributionTests(unittest.TestCase):
         self.assertIn('PORT="${3:-8030}"', macos_source)
         self.assertNotIn("192.168.1.212", windows_source)
         self.assertNotIn("192.168.1.212", macos_source)
+
+    def test_macos_launcher_uses_portable_pyinstaller_runtime(self):
+        source = MACOS_LAUNCHER_SOURCE.read_text(encoding="utf-8")
+        self.assertIn("HOME", source)
+        self.assertIn("Documents/Sistema Financeiro", source)
+        self.assertIn("SistemaFinanceiro/SistemaFinanceiro", source)
+        self.assertIn("SISTEMA_FINANCEIRO_DATA_DIR", source)
+        self.assertNotIn("/Users/", source)
+
+    def test_macos_workflow_compiles_universal_launcher(self):
+        workflow = MACOS_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("-arch arm64", workflow)
+        self.assertIn("-arch x86_64", workflow)
+        self.assertIn("lipo -info", workflow)
+        self.assertIn("Contents/MacOS/launcher", workflow)
 
 
 if __name__ == "__main__":

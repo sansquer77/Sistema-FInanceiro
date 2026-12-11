@@ -44,4 +44,6 @@ secure/
 
 # Local databases
 *.db
-financeiro/__pycache__/database.cpython-313.pyc
+docs/server.md
+Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/MacOS/launcher
+Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/MacOS/applet

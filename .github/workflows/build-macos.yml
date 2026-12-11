@@ -21,6 +21,32 @@ jobs:
       - name: Baixar repositorio
         uses: actions/checkout@v5
 
+      - name: Verificar integridade dos vendors browser
+        run: bash scripts/verify-vendor.sh
+
+      - name: Verificar identificadores privados
+        run: bash .github/scripts/check-public-identifiers.sh
+
+      - name: Compilar launcher macOS universal
+        run: |
+          LAUNCHER_PATH="Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/MacOS/launcher"
+          rm -rf "$(dirname "$LAUNCHER_PATH")/../_CodeSignature"
+          mkdir -p "$(dirname "$LAUNCHER_PATH")"
+          cc \
+            -arch arm64 \
+            -arch x86_64 \
+            -mmacosx-version-min=10.13 \
+            -O2 \
+            -Wall \
+            -Wextra \
+            -Werror \
+            launcher.c \
+            -o "$LAUNCHER_PATH"
+          chmod +x "$LAUNCHER_PATH"
+          lipo -info "$LAUNCHER_PATH"
+          lipo -info "$LAUNCHER_PATH" | grep -q 'arm64'
+          lipo -info "$LAUNCHER_PATH" | grep -q 'x86_64'
+
       - name: Configurar Python
         uses: actions/setup-python@v6
         with:

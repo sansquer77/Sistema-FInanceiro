@@ -121,14 +121,14 @@ Veja o mapeamento completo de rotas e tabelas em [`docs/arquitetura.md`](docs/ar
 
 - **Dinheiro sempre em centavos** (inteiro) — nunca `float` para valores monetários.
 - **Datas de lançamento em ISO `YYYY-MM-DD`**.
-- **Homologação local oficial**: quando o usuário pedir para atualizar, copiar, publicar, validar ou testar a **homologação**, use exclusivamente a pasta `/Users/sansquer/Documents/Sistema Financeiro`.
+- **Homologação local oficial**: quando o usuário pedir para atualizar, copiar, publicar, validar ou testar a **homologação**, use exclusivamente a pasta local de homologação oficial definida pelo ambiente do operador.
   - Não use `Sistema Financeiro - Distribuicao/`, bundles MacOS/Linux/Windows, instaladores ou pastas empacotadas como destino de homologação, salvo pedido explícito do usuário para atualizar distribuição/pacote.
   - Antes de copiar arquivos para homologação, confirme que o destino possui a estrutura esperada (`app.py`, `web/`, `financeiro/`).
   - Preserve dados runtime da homologação: nunca sobrescreva `data/`, bancos SQLite, arquivos `.enc`, chaves locais, logs ou configurações locais.
   - Ao atualizar homologação, copie apenas os arquivos de código/documentação necessários para a alteração em validação e informe exatamente o que foi copiado.
-- **Landing Page institucional oficial**: a página pública do produto vive em repositório próprio em `/Users/sansquer/Documents/GitHub/sistemafinanceiropage`.
+- **Landing Page institucional oficial**: a página pública do produto vive no repositório próprio `sistemafinanceiropage`, separado do app principal.
   - Não use `landing-page/` deste repositório como fonte canônica de código, imagens, dependências, build ou deploy da landing, salvo pedido explícito para consultar/limpar legado.
-  - Ao atualizar textos, imagens, QR Code, layout ou configuração da Landing Page, aplique as mudanças em `/Users/sansquer/Documents/GitHub/sistemafinanceiropage` e mantenha neste repositório apenas as specs/ADRs relacionadas.
+  - Ao atualizar textos, imagens, QR Code, layout ou configuração da Landing Page, aplique as mudanças no checkout local do repositório `sistemafinanceiropage` e mantenha neste repositório apenas as specs/ADRs relacionadas.
   - O repositório do app principal não deve receber dependências Node, lockfiles, assets ou artefatos gerados da landing.
 - **Versão do app centralizada** em `financeiro/app_metadata.py` e exposta por `/api/app-info`. A versão de produto parte de `1.0.50` e segue versionamento semântico:
   - `PATCH` (`3.0.5` → `3.0.6`): correção compatível, segurança, desempenho ou ajuste operacional sem nova capacidade relevante para o usuário.
