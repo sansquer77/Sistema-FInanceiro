@@ -2,7 +2,7 @@
 tipo: spec
 area: landing-page
 status: implementado
-versao: 2.2
+versao: 2.3
 atualizado: 2026-12-11
 relacionados:
   - "[[sobre-app]]"
@@ -15,7 +15,7 @@ aliases: ["Landing Page do Produto", "Site Institucional de Apresentação"]
 # Landing Page do Produto e Showcase Visual
 
 > [!info] Status
-> **implementado** · área: `landing-page` · atualizado em 2026-12-11 · relacionados: [[sobre-app]], [[../design/design-system|Design System]], [[../adr/0007-landing-page-institucional-isolada|ADR-0007]]
+> **implementado** · versão: `2.3` · área: `landing-page` · atualizado em 2026-12-11 · relacionados: [[sobre-app]], [[../design/design-system|Design System]], [[../adr/0007-landing-page-institucional-isolada|ADR-0007]]
 
 ### Problema
 
@@ -81,6 +81,7 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 - A seção de downloads deve indicar que o app é gratuito e apontar para pacotes oficiais publicados em GitHub Releases do repositório do app principal.
 - A seção de downloads deve buscar a release mais recente do repositório `sansquer77/Sistema-Financeiro` em Server Component do Next.js com `fetch(..., { next: { revalidate: 3600 } })`, sem token, backend próprio ou chamada por visitante no client.
 - A seção de downloads deve exibir “Versão mais recente: <tag>” e botões “Baixar para Windows”, “Baixar para macOS” e “Baixar para Linux”, mapeando assets da release por nome/plataforma.
+- A seção de downloads deve explicar como verificar o SHA-256 do pacote, a assinatura Sigstore/Cosign, o atestado de proveniência e o SBOM publicados na mesma release.
 - Cada botão de download deve exibir um símbolo visual do sistema operacional correspondente, preservando leitura profissional e acessibilidade textual.
 - A seção de downloads não deve exibir link textual separado para notas da versão; a navegação principal deve permanecer concentrada nos botões de download por plataforma.
 - A landing deve expor um endpoint público `/api/latest-version` que retorna a versão mais recente e os links de download/release em JSON, para que o app principal possa detectar atualizações sem fazer scraping de HTML.
@@ -119,6 +120,7 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 - Dado que o app principal consulta `/api/latest-version`, quando a landing responde, então retorna JSON com `version`, `download_url` e `release_url` da release mais recente.
 - Dado que a API do GitHub está indisponível, quando o endpoint `/api/latest-version` é chamado, então retorna JSON com valores nulos/fallback sem expor stack trace ou erro interno.
 - Dado a API pública do GitHub indisponível ou sem asset esperado, quando a landing é renderizada, então a seção de downloads continua acessível e aponta para a página geral de releases como fallback.
+- Dado um visitante que queira validar um download, quando lê a seção de integridade, então encontra comandos para comparar SHA-256, verificar Cosign/Sigstore, consultar o atestado GitHub e abrir o SBOM.
 - Dado um visitante lendo a seção de contato, quando avalia o canal de e-mail, então entende que ele serve para sugestões e relatos, sem suporte formal ou SLA.
 - Dado um visitante lendo a seção de contato, quando visualiza a contribuição voluntária, então entende que ela é opcional e não condiciona o uso gratuito do app.
 - Dado um visitante acessando via smartphone ou dispositivo com tela reduzida, quando rola a página, então todo o layout se adapta de forma fluida sem rolagem horizontal indesejada.
@@ -147,10 +149,12 @@ Visitante ou usuário interessado que busca entender a proposta de valor, visual
 - [x] Passo 2 — Criar o repositório `sistemafinanceiropage` com `public/images/` e capturas/mockups fictícios dos módulos. Fecha: critérios 4, 5 e 8.
 - [x] Passo 3 — Descompactar/adaptar o projeto exportado do v0.app diretamente em `sistemafinanceiropage`, preservando os assets demonstrativos e configurando a Vercel para usar esse repositório. Fecha: critérios 1, 2, 3, 4, 6, 7, 9 e 10.
 - [ ] Passo 4 — Validar acessibilidade, responsividade mobile, contraste visual e ausência de dados reais nas imagens. Fecha: critérios 3, 7, 8 e 9.
-- [ ] Passo 5 — Criar endpoint `GET /api/latest-version` em `sistemafinanceiropage/app/api/latest-version/route.ts` reutilizando `getLatestRelease()` e com cache de 1 hora. Fecha: critérios 13 e 14.
+- [x] Passo 5 — Criar endpoint `GET /api/latest-version` em `sistemafinanceiropage/app/api/latest-version/route.ts` reutilizando `getLatestRelease()` e com cache de 1 hora. Fecha: critérios 13 e 14.
+- [x] Passo 6 — Publicar na página de downloads as instruções de checksum, assinatura, proveniência e SBOM da release. Fecha: critério 15.
 
 ### Changelog
 
+- `2.3` — 2026-12-11 — Seção de downloads passa a explicar a verificação SHA-256, Cosign/Sigstore, atestados de proveniência e SBOM dos pacotes oficiais.
 - `2.2` — 2026-12-11 — Atualizado o identificador do repositório do app para `sansquer77/Sistema-Financeiro` após a correção da capitalização no GitHub.
 - `2.1` — 2026-08-09 — Landing passa a destacar o Portfólio conectado, citando Yahoo Finance, CoinGecko, BACEN/SGS e a integração opcional com Mais Retorno para fundos.
 - `2.0` — 2026-08-09 — Atualizada a vitrine visual da landing com screenshots demonstrativos de APIs, Consultor, Tendências, Análise do Portfólio e Demonstrativos gerados a partir de instância temporária anonimizada.

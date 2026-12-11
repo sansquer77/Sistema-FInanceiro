@@ -19,6 +19,7 @@ _LANDING_LATEST_VERSION_URL = os.environ.get(
 )
 _CACHE_TTL_SECONDS = 3600
 _REQUEST_TIMEOUT_SECONDS = 5
+_DISABLE_UPDATE_CHECK_ENV = "SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK"
 
 _lock = threading.Lock()
 _cache: dict[str, Any] = {
@@ -42,6 +43,10 @@ def _version_greater(left: str | None, right: str | None) -> bool:
     if not left_parsed or not right_parsed:
         return False
     return left_parsed > right_parsed
+
+
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _create_ssl_context() -> ssl.SSLContext:
@@ -69,18 +74,33 @@ def _fetch_latest_release() -> dict[str, Any] | None:
         return None
 
 
-def latest_version_info() -> dict[str, Any]:
-    """Retorna informações de versão local vs. publicada, com cache de 1h."""
+def latest_version_info(*, force: bool = False) -> dict[str, Any]:
+    """Retorna informações de versão local vs. publicada.
+
+    A checagem automática pode ser desligada por ambiente. Uma solicitação
+    explícita com ``force=True`` continua permitida e ignora o cache.
+    """
     global _cache
 
+    automatic_check_disabled = _env_flag(_DISABLE_UPDATE_CHECK_ENV)
+    check_performed = False
     with _lock:
         now = datetime.now(timezone.utc)
-        cached_at = _cache.get("fetched_at")
-        if cached_at and (now - cached_at).total_seconds() < _CACHE_TTL_SECONDS:
-            release = _cache["data"]
-        else:
+        if automatic_check_disabled and not force:
+            release = None
+        elif force:
             release = _fetch_latest_release()
             _cache = {"fetched_at": now, "data": release}
+            check_performed = True
+        else:
+            cached_at = _cache.get("fetched_at")
+            if cached_at and (now - cached_at).total_seconds() < _CACHE_TTL_SECONDS:
+                release = _cache["data"]
+                check_performed = True
+            else:
+                release = _fetch_latest_release()
+                _cache = {"fetched_at": now, "data": release}
+                check_performed = True
 
     latest_version = release.get("version") if release else None
     download_url = release.get("download_url") if release else None
@@ -93,4 +113,6 @@ def latest_version_info() -> dict[str, Any]:
         "download_url": download_url or "https://github.com/sansquer77/Sistema-Financeiro/releases",
         "release_url": release_url or "https://github.com/sansquer77/Sistema-Financeiro/releases",
         "landing_url": "https://sistemafinanceiropage.vercel.app/#downloads",
+        "automatic_check_disabled": automatic_check_disabled,
+        "check_performed": check_performed,
     }

@@ -301,6 +301,50 @@ class HttpCachingAndCompressionTest(unittest.TestCase):
         second.send_response.assert_called_once_with(HTTPStatus.NOT_MODIFIED)
         self.assertEqual(second.wfile.getvalue(), b"")
 
+    def test_static_file_rejects_traversal_and_control_characters(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            web_root = Path(tmpdir) / "web"
+            web_root.mkdir()
+            (web_root / "index.html").write_text("ok", encoding="utf-8")
+            handler = object.__new__(app.AppHandler)
+            handler.headers = {}
+            handler.wfile = BytesIO()
+            handler.send_error = mock.Mock()
+            handler.send_response = mock.Mock()
+            handler.send_header = mock.Mock()
+            handler.end_headers = mock.Mock()
+
+            with mock.patch.object(app, "WEB_ROOT", web_root):
+                handler.path = "/../outside.txt"
+                handler.serve_static()
+                handler.path = "/index%0d%0aX-Injected:%20yes.html"
+                handler.serve_static()
+
+        self.assertEqual(handler.send_error.call_args_list, [
+            mock.call(HTTPStatus.FORBIDDEN),
+            mock.call(HTTPStatus.FORBIDDEN),
+        ])
+        self.assertEqual(handler.wfile.getvalue(), b"")
+
+    def test_static_file_uses_fixed_content_type_for_user_selected_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            web_root = Path(tmpdir)
+            (web_root / "app.js").write_text("console.log('ok');\n", encoding="utf-8")
+            handler = object.__new__(app.AppHandler)
+            handler.path = "/app.js"
+            handler.headers = {}
+            handler.wfile = BytesIO()
+            handler.send_response = mock.Mock()
+            handler.send_header = mock.Mock()
+            handler.end_headers = mock.Mock()
+            with mock.patch.object(app, "WEB_ROOT", web_root):
+                handler.serve_static()
+
+        self.assertIn(
+            mock.call("Content-Type", "text/javascript; charset=utf-8"),
+            handler.send_header.call_args_list,
+        )
+
 
 class IdorProtectionTest(IsolatedDatabaseTest):
     def setUp(self) -> None:

@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.16
+versao: 2.17
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.16` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.17` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -49,6 +49,8 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 | `Sistema Financeiro - Distribuicao/MacOS/` | diretorio | Template do pacote macOS. Deve conter somente instalador, README, script de hosts, launcher de rede e bundle `.app` portatil. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/` | diretorio | Template macOS versionado; o workflow adiciona aqui o runtime `SistemaFinanceiro/` durante a geração do pacote. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app` | bundle macOS | Template do app instalado em `/Applications`. Deve usar launcher portatil para `~/Documents/Sistema Financeiro`. |
+| `requirements.txt` | dependencias runtime | Versoes fixadas para executar o código-fonte, incluindo `certifi` e `cryptography`. |
+| `requirements-build.txt` | dependencias de CI | Conjunto fixado usado para gerar os runtimes PyInstaller nas três plataformas. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/SistemaFinanceiro/` | diretorio gerado | Saida one-folder do PyInstaller para macOS. Deve existir no zip final, mas nao deve ser versionada no repositório. |
 | `Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Abrir Sistema Financeiro na Rede.command` | script executavel | Launcher macOS para expor o app na rede local com `APP_HOST=0.0.0.0`. |
 | `Sistema Financeiro - Distribuicao/MacOS/Instalar Sistema Financeiro.command` | script executavel | Copia os arquivos para `~/Documents/Sistema Financeiro` e instala o `.app` em `/Applications`. |
@@ -136,6 +138,8 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - Depois de garantir que a tag possui uma Release, cada workflow deve aplicar novamente o arquivo de notas validado com `gh release edit --notes-file`, inclusive quando a Release já existir e apenas os assets forem reconstruídos.
 - Cada workflow deve validar que o runtime PyInstaller inclui as dependências browser vendorizadas (`web/vendor/imask/`, `web/vendor/apexcharts/`) antes de publicar o pacote; a ausência de qualquer dependência aprovada falha o build.
 - Os workflows macOS, Windows e Linux devem instalar a versão fixada de `cryptography` antes do PyInstaller para incluir AES-256-GCM/scrypt usados pelos pacotes `.sfbackup`; o smoke test da release deve criar, validar e restaurar um pacote no sistema alvo.
+- Os workflows macOS, Windows e Linux devem instalar exclusivamente `requirements-build.txt`, com versões fixadas de pip, PyInstaller, certifi, cryptography e dependências de empacotamento.
+- O código-fonte deve declarar suas dependências runtime em `requirements.txt`; os pacotes prontos não devem exigir uma instalação separada dessas bibliotecas.
 
 ## API e dados
 
@@ -198,6 +202,7 @@ Arquivos e diretorios afetados:
 - Dado um zip de Release, quando `gh attestation verify` for executado contra `sansquer77/Sistema-Financeiro`, entao existe um atestado de proveniência para o digest do zip.
 - Dado um asset de Release, quando o SBOM `.spdx.json` for lido, entao ele e um documento SPDX valido e descreve o conteúdo do zip final.
 - Dado um checkout do repositório, quando `scripts/verify-vendor.sh` for executado, entao os hashes de todos os arquivos browser vendorizados registrados em `web/vendor/SHA256SUMS` coincidem com os bytes locais.
+- Dado um workflow de distribuição, quando as dependências forem instaladas, então o comando usa somente as versões declaradas em `requirements-build.txt`.
 - Dado um workflow de build de qualquer plataforma, quando a verificação dos vendors falhar, entao o empacotamento não começa nem publica um artefato.
 - Dado um rebuild de pacote para uma tag que já possui Release, quando o workflow concluir, entao o corpo da Release corresponde à seção validada do `CHANGELOG.md`.
 - Dado um workflow Windows que extraia notas com acentos, quando o arquivo for consumido pelo PowerShell, entao os caracteres UTF-8 permanecem íntegros.
@@ -220,6 +225,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.17` — 2026-12-11 — Dependências runtime e de build foram declaradas em arquivos separados com versões fixadas; a documentação de operação passa a apontar para o inventário de endpoints e para a verificação manual de atualização.
 - `2.16` — 2026-12-11 — O launcher macOS passa a ser fonte C portátil, compilado como binário universal no CI; o binário pré-compilado e os documentos/scripts operacionais privados deixam de ser publicados, e os exemplos públicos passam a usar placeholders.
 - `2.15` — 2026-12-11 — O inventário de vendors passa a separar hashes do arquivo versionado e do upstream, `scripts/verify-vendor.sh` entra nos três workflows, `web/vendor/` deixa de sofrer normalização de texto e bytecode Python rastreado é removido do índice.
 - `2.14` — 2026-12-11 — Workflows passam a forçar UTF-8 no Windows e atualizar as notas de Releases existentes antes de substituir assets; a spec de distribuição registra esses gates.

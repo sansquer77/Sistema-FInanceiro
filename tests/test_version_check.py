@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -106,6 +107,30 @@ class LatestVersionInfoTest(unittest.TestCase):
 
         self.assertEqual(mock_fetch.call_count, 1)
         self.assertEqual(info["latest_version"], "v1.3.0")
+
+    @mock.patch("financeiro.version_check._fetch_latest_release")
+    def test_disabled_automatic_check_does_not_make_network_request(self, mock_fetch) -> None:
+        with mock.patch.dict(os.environ, {"SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK": "1"}, clear=False):
+            info = latest_version_info()
+
+        mock_fetch.assert_not_called()
+        self.assertTrue(info["automatic_check_disabled"])
+        self.assertFalse(info["check_performed"])
+        self.assertIsNone(info["latest_version"])
+
+    @mock.patch("financeiro.version_check._fetch_latest_release")
+    def test_forced_manual_check_bypasses_disabled_automatic_check(self, mock_fetch) -> None:
+        mock_fetch.return_value = {"version": "v1.3.0"}
+        with (
+            mock.patch.dict(os.environ, {"SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK": "1"}, clear=False),
+            mock.patch.object(version_check_module, "APP_VERSION", "1.2.0"),
+        ):
+            info = latest_version_info(force=True)
+
+        mock_fetch.assert_called_once()
+        self.assertTrue(info["automatic_check_disabled"])
+        self.assertTrue(info["check_performed"])
+        self.assertTrue(info["update_available"])
 
 
 if __name__ == "__main__":

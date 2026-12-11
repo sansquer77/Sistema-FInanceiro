@@ -24,6 +24,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Verificação de integridade dos assets browser vendorizados com hashes dos
   bytes versionados, manifesto `web/vendor/SHA256SUMS` e gate nos três
   workflows de distribuição.
+- Dependências de runtime e de empacotamento declaradas em
+  `requirements.txt` e `requirements-build.txt`, com versões fixadas para
+  execução do código-fonte e builds reproduzíveis.
 
 ### Changed
 
@@ -35,6 +38,11 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
   binário pré-compilado ou caminhos pessoais no repositório; a documentação
   operacional privada fica localmente ignorada e os guias públicos usam
   placeholders.
+- A checagem automática de versão pode ser desabilitada com
+  `SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK=1`; a tela Sobre mantém uma ação
+  manual que ignora o cache.
+- A landing page passa a explicar a validação SHA-256, Sigstore/Cosign,
+  proveniência GitHub e SBOM dos downloads oficiais.
 
 ### Segurança
 
@@ -43,9 +51,15 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
   privadas de longa duração.
 - O README e o guia de segurança informam explicitamente que o software é
   fornecido sem garantia e ainda não passou por auditoria independente.
-- Nenhuma alteração funcional no runtime nesta prévia. As configurações de
-  Private vulnerability reporting, Secret Scanning, Push Protection, Dependabot
-  Security Updates e CodeQL ficam registradas na configuração do repositório.
+- A consulta de versão continua sem enviar dados financeiros; a checagem
+  automática pode ser desligada e a consulta manual é explícita. As
+  configurações de Private vulnerability reporting, Secret Scanning, Push
+  Protection, Dependabot Security Updates e CodeQL ficam registradas na
+  configuração do repositório.
+- O servidor HTTP deixou de construir caminhos de filesystem diretamente a
+  partir da URL recebida: arquivos estáticos são resolvidos por índice
+  confiável, segmentos de travessia e caracteres de controle são rejeitados e
+  os tipos MIME usados nos cabeçalhos são fixos.
 
 ### Migração de dados
 
