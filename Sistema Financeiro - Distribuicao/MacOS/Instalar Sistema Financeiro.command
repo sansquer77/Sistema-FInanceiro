@@ -43,7 +43,12 @@ copy_app() {
 if ! copy_app 2>/tmp/sistema-financeiro-install-error.log; then
   echo "Permissao administrativa necessaria para instalar em /Applications."
   echo "O macOS pode solicitar a senha deste usuario."
-  /usr/bin/osascript -e "do shell script \"rm -rf '/Applications/Sistema Financeiro.app' && cp -R '$APP_SOURCE' '/Applications/'\" with administrator privileges"
+  /usr/bin/osascript - "$APP_SOURCE" <<'APPLESCRIPT'
+on run argv
+  set sourcePath to item 1 of argv
+  do shell script "rm -rf " & quoted form of "/Applications/Sistema Financeiro.app" & " && cp -R " & quoted form of sourcePath & " " & quoted form of "/Applications/" with administrator privileges
+end run
+APPLESCRIPT
 fi
 xattr -dr com.apple.quarantine "$APP_DEST" 2>/dev/null || true
 

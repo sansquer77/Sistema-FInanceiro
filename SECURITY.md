@@ -2,7 +2,7 @@
 tipo: produto
 area: seguranca
 status: implementado
-versao: 1.1
+versao: 1.2
 atualizado: 2026-12-11
 relacionados:
   - "[[docs/seguranca|Segurança e transparência de dados]]"
@@ -15,7 +15,7 @@ aliases: ["Política de Segurança", "Security Policy"]
 # Política de Segurança
 
 > [!info] Status
-> **implementado** · versão: `1.1` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[docs/seguranca|Segurança e transparência de dados]], [[docs/README|Documentação do projeto]], [[docs/requisitos|Requisitos]]
+> **implementado** · versão: `1.2` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[docs/seguranca|Segurança e transparência de dados]], [[docs/README|Documentação do projeto]], [[docs/requisitos|Requisitos]]
 
 ## Sistema e limites da política
 
@@ -38,7 +38,7 @@ A landing page institucional vive em um repositório separado. Problemas exclusi
 
 ## Versões suportadas
 
-Correções de segurança são priorizadas para a versão mais recente publicada. No momento, a versão do aplicativo é `2.2.1`.
+Correções de segurança são priorizadas para a versão mais recente publicada. No momento, a versão corrigida do aplicativo é `2.2.2`.
 
 | Versão | Suporte de segurança |
 |---|---|
@@ -165,6 +165,7 @@ O fato de uma instalação local ou LAN exigir proteção do sistema operacional
 
 ## Changelog
 
+- `1.2` — 2026-12-11 — Registrada a versão corrigida `2.2.2`, que inclui a correção do GHSA-qpv9-v244-pjr7 no instalador macOS.
 - `1.1` — 2026-12-11 — Adicionados frontmatter, status, versionamento, Changelog e Relacionados conforme o template documental do repositório.
 - `1.0` — 2026-12-11 — Política inicial com escopo, modelo de ameaça, propriedades de segurança, canal privado de reporte, exclusões e limitações conhecidas.
 

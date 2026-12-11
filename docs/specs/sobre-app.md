@@ -2,8 +2,8 @@
 tipo: spec
 area: usuario
 status: implementado
-versao: 1.15
-atualizado: 2026-12-10
+versao: 1.16
+atualizado: 2026-12-11
 relacionados:
   - "[[frontend-modularizacao]]"
   - "[[../arquitetura|Arquitetura]]"
@@ -16,7 +16,7 @@ aliases: ["Sobre o App", "Sobre"]
 # Sobre o App
 
 > [!info] Status
-> **implementado** · versão: `1.15` · área: `usuario` · atualizado em 2026-12-10 · relacionados: [[frontend-modularizacao]], [[../arquitetura|Arquitetura]], [[../distribuição|Distribuicao]], [[../requisitos|Requisitos]]
+> **implementado** · versão: `1.16` · área: `usuario` · atualizado em 2026-12-11 · relacionados: [[frontend-modularizacao]], [[../arquitetura|Arquitetura]], [[../distribuição|Distribuicao]], [[../requisitos|Requisitos]]
 
 ## Problema
 
@@ -101,6 +101,7 @@ Usuários finais e mantenedores que usam o Sistema Financeiro localmente, instal
 
 ## Changelog
 
+- `1.16` — 2026-12-11 — Versão do app elevada para `2.2.2` (PATCH), identificando a correção de segurança do instalador macOS (GHSA-qpv9-v244-pjr7).
 - `1.15` — 2026-12-10 — Versão do app elevada para `2.2.1` (PATCH), consolidando a correção de configuração e acesso em rede, especialmente no launcher Windows.
 - `1.14` — 2026-11-26 — Versão do app elevada para `2.2.0` (MINOR), consolidando a revisão visual premium, a adaptação a desktops compactos e a equalização das telas restantes.
 - `1.13` — 2026-10-20 — Versão do app elevada para `2.1.2` (PATCH), acompanhando ajustes compatíveis de apresentação no formulário de investimentos.
