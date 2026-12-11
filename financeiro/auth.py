@@ -52,7 +52,7 @@ def create_user(name: str, email: str, password: str) -> dict:
 
 
 def create_public_user(name: str, email: str, password: str, source_key: str | None) -> dict:
-    # spec: seguranca-autenticacao v1.6 — contenção persistente do cadastro público
+    # spec: seguranca/seguranca-autenticacao v2.1 — contenção persistente do cadastro público
     identifier = f"register:source:{source_key or 'unknown'}"
     with get_connection() as conn:
         begin_immediate(conn)

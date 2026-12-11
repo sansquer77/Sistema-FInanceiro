@@ -2,17 +2,17 @@
 tipo: produto
 area: seguranca
 status: implementado
-versao: 1.2
+versao: 1.3
 atualizado: 2026-12-11
 relacionados:
   - "[[../SECURITY|Política de segurança]]"
-  - "[[../requisitos|Requisitos]]"
-  - "[[../arquitetura|Arquitetura]]"
+  - "[[requisitos|Requisitos]]"
+  - "[[arquitetura|Arquitetura]]"
   - "[[specs/backup-restauracao]]"
   - "[[specs/seguranca-transporte-externo]]"
   - "[[specs/seguranca-ai-ssrf]]"
-  - "[[../adr/0010-segredos-criptografados-sqlite]]"
-  - "[[../adr/0018-backup-completo-criptografado]]"
+  - "[[adr/0010-segredos-criptografados-sqlite]]"
+  - "[[adr/0018-backup-completo-criptografado]]"
 tags: [produto, "area/seguranca", "status/implementado"]
 aliases: ["Segurança e transparência de dados", "Modelo de ameaças"]
 ---
@@ -20,7 +20,7 @@ aliases: ["Segurança e transparência de dados", "Modelo de ameaças"]
 # Segurança e transparência de dados
 
 > [!info] Status
-> **implementado** · versão: `1.2` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[../SECURITY|Política de segurança]], [[../requisitos|Requisitos]], [[../arquitetura|Arquitetura]]
+> **implementado** · versão: `1.3` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[../SECURITY|Política de segurança]], [[requisitos|Requisitos]], [[arquitetura|Arquitetura]]
 
 ## Aviso importante
 
@@ -180,6 +180,7 @@ explícita do usuário.
 | `https://sistemafinanceiropage.vercel.app/api/latest-version?force=1` | Botão **Verificar atualizações** na tela Sobre | Consulta manual, ignora o cache e continua disponível com o opt-out automático ativo. |
 | `https://api.github.com/repos/sansquer77/Sistema-Financeiro/releases/latest` | Backend da Landing Page ao servir downloads e a API de versão | Chamada server-side; o app não envia o banco ou dados financeiros. |
 | `https://query1.finance.yahoo.com/` e `https://query2.finance.yahoo.com/` | Cotações, eventos e dividendos compatíveis | Envia símbolos, períodos e parâmetros técnicos. |
+| `https://fc.yahoo.com` | Obtenção do cookie temporário usado na consulta de eventos do Yahoo | Não envia dados financeiros; participa apenas da autenticação técnica da consulta. |
 | `https://api.coingecko.com/api/v3/simple/price` | Cotações de criptoativos | Envia identificadores dos ativos e moeda de referência. |
 | `https://api.bcb.gov.br/` e `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/` | PTAX e séries de indexadores | Envia séries e datas; não envia lançamentos. |
 | `https://www.anbima.com.br/feriados/arqs/feriados_nacionais.xls` | Atualização do calendário de dias úteis | Baixa o calendário público e persiste uma cópia local. |
@@ -312,6 +313,7 @@ testados periodicamente por uma restauração validada.
 
 ## Changelog
 
+- `1.3` — 2026-12-11 — Corrigidos os wikilinks relativos do documento e incluído o endpoint técnico `fc.yahoo.com` no inventário de rede.
 - `1.2` — 2026-12-11 — Endereços externos foram enumerados; a checagem automática de versão ganhou opt-out por `SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK` e consulta manual na tela Sobre.
 - `1.1` — 2026-12-11 — Qualificadas as garantias de transporte: SMTP sem STARTTLS e IA privada por HTTP são exceções explícitas, restritas e não consideradas tráfego protegido.
 - `1.0` — 2026-12-11 — Criado o guia público de segurança e transparência de dados, com modelo de ameaças, fronteiras locais/remotas, cotações, IA, backups e aviso de ausência de garantia e auditoria independente.
@@ -319,10 +321,10 @@ testados periodicamente por uma restauração validada.
 ## Relacionados
 
 - [[../SECURITY|Política de segurança]]
-- [[../requisitos|Requisitos]]
-- [[../arquitetura|Arquitetura]]
+- [[requisitos|Requisitos]]
+- [[arquitetura|Arquitetura]]
 - [[specs/backup-restauracao]]
 - [[specs/seguranca-transporte-externo]]
 - [[specs/seguranca-ai-ssrf]]
-- [[../adr/0010-segredos-criptografados-sqlite]]
-- [[../adr/0018-backup-completo-criptografado]]
+- [[adr/0010-segredos-criptografados-sqlite]]
+- [[adr/0018-backup-completo-criptografado]]

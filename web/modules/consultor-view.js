@@ -1,5 +1,5 @@
-// spec: cockpit-calendario v0.9 — critérios 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 e 18
-// spec: consultor/consultor v2.51 — respostas parciais preservadas, timeout e cancelamento local
+// spec: cockpit/cockpit-calendario v0.9 — critérios 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 e 18
+// spec: consultor/consultor v2.65 — respostas parciais preservadas, timeout e cancelamento local
 import { stateMarkup } from "./dom-utils.js";
 import { runLocalConsultor } from "./webllm-client.js?v=192";
 export function registerConsultorView({
@@ -245,7 +245,7 @@ export function registerConsultorView({
   }
 
   function renderAnalysisSelector(cards) {
-    // spec: consultor/consultor v2.51 — critérios 8, 9 e 14
+    // spec: consultor/consultor v2.65 — critérios 8, 9 e 14
     // (o catálogo permanece fechado; a interface concentra a escolha em um
     // seletor e renderiza as opções de período declaradas pelo backend para
     // cada card que exige período — ralos usa 3/6/12/YTD; evolução do score

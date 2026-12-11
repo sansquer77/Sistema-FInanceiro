@@ -2,8 +2,8 @@
 tipo: glossario
 area: meta
 status: implementado
-versao: 1.0
-atualizado: 2026-06-29
+versao: 1.1
+atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
   - "[[requisitos]]"
@@ -14,7 +14,7 @@ tags: [glossario, meta]
 # Glossário de domínio
 
 > [!info] Status
-> **implementado** · área: `meta` · atualizado em 2026-06-29
+> **implementado** · área: `meta` · atualizado em 2026-12-11
 
 Vocabulário do Sistema Financeiro. Cada termo aponta para a spec onde a regra está descrita em detalhe — use este arquivo como ponto de partida no Obsidian (painel de backlinks mostra tudo que referencia cada termo).
 
@@ -82,3 +82,7 @@ Vocabulário do Sistema Financeiro. Cada termo aponta para a spec onde a regra e
 - [[sdd]]
 - [[requisitos]]
 - [[arquitetura]]
+
+## Changelog
+
+- `1.1` — 2026-12-11 — Normalizada a estrutura do glossário com seção de Changelog; o vocabulário permanece inalterado.

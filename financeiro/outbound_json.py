@@ -22,7 +22,7 @@ def read_limited_json(response: Any, *, max_bytes: int) -> Any:
     if max_bytes <= 0:
         raise ValueError("max_bytes deve ser positivo")
 
-    # spec: seguranca-transporte-externo v1.1 — critérios 2, 3, 4, 5 e 6
+    # spec: seguranca/seguranca-transporte-externo v1.1 — critérios 2, 3, 4, 5 e 6
     declared_length = _content_length(response)
     if declared_length is not None and declared_length > max_bytes:
         raise OutboundJsonError("Resposta JSON externa excede o limite permitido.")

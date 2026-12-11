@@ -12,7 +12,7 @@ from typing import Any
 from financeiro.app_metadata import APP_VERSION
 from financeiro.outbound_json import MAX_VERSION_JSON_BYTES, OutboundJsonError, read_limited_json
 
-# spec: alerta-nova-versao v1.3 — regras de cache, timeout e fallback TLS
+# spec: alerta-nova-versao/alerta-nova-versao v1.3 — regras de cache, timeout e fallback TLS
 _LANDING_LATEST_VERSION_URL = os.environ.get(
     "SISTEMA_FINANCEIRO_LANDING_URL",
     "https://sistemafinanceiropage.vercel.app/api/latest-version",

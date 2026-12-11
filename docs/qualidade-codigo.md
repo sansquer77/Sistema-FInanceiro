@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 1.19
-atualizado: 2026-11-26
+versao: 1.20
+atualizado: 2026-12-11
 relacionados:
   - "[[arquitetura]]"
   - "[[sdd]]"
@@ -18,7 +18,7 @@ aliases: ["Qualidade de Código", "Padrões de Qualidade", "Convenções de Cód
 # Qualidade de Código
 
 > [!info] Status
-> **implementado** · área: `meta` · versão: `1.19` · atualizado em 2026-11-26 · relacionados: [[arquitetura]], [[sdd]], [[adr/0001-stack-local-sem-framework]], [[adr/0002-modularizacao-frontend]], [[adr/0003-sqlite-fonte-de-verdade]], [[specs/desacoplamento-importacao-parsers]]
+> **implementado** · área: `meta` · versão: `1.20` · atualizado em 2026-12-11 · relacionados: [[arquitetura]], [[sdd]], [[adr/0001-stack-local-sem-framework]], [[adr/0002-modularizacao-frontend]], [[adr/0003-sqlite-fonte-de-verdade]], [[specs/desacoplamento-importacao-parsers]]
 
 ## Objetivo
 
@@ -58,7 +58,7 @@ Não cobre estilo de formatação (indentação, aspas, ordenação de imports) 
 
 Tamanho de arquivo não é uma regra rígida — é um sinal para revisar se há mistura de responsabilidades. Como referência do que já foi observado neste projeto:
 
-- Módulo de domínio em `financeiro/` ou módulo de view em `web/modules/` acima de **~1.200 linhas**: revisar se há mais de uma sub-responsabilidade misturada antes de simplesmente aceitar o crescimento. (`cards-view.js` está com 1.149 linhas e não precisa mais de exceção no gate; 1.200 é um sinal de revisão, não um teto absoluto.)
+- Módulo de domínio em `financeiro/` ou módulo de view em `web/modules/` acima de **~1.200 linhas**: revisar se há mais de uma sub-responsabilidade misturada antes de simplesmente aceitar o crescimento. (`cards-view.js` está com 1.228 linhas e permanece monitorado; 1.200 é um sinal de revisão, não um teto absoluto.)
 - Qualquer função ou bloco de nível de módulo em `app.py` ou `app.js` que faça conta sobre valor monetário (soma, proporção, `Math.*`, `reduce` sobre `amount`/`valor`/`cents`) é um sinal de lógica de domínio fora de lugar, independentemente do tamanho do arquivo.
 - Uma classe `AppHandler` (ou equivalente) crescendo por adição de novos `handle_*` é esperado; crescendo por adição de lógica dentro de um `handle_*` existente não é.
 
@@ -89,7 +89,7 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 ## Pendências
 
 > [!question] Pendências
-> `financeiro/trends.py` permanece acima do sinal heurístico de 1.200 linhas, com 1.519 linhas na revisão atual. O tamanho foi registrado no gate como linha-base revisada, mas o módulo será monitorado: novas funcionalidades de Tendências devem priorizar a extração do bloco de assinaturas para um módulo próprio antes de ampliar novamente a fachada.
+> `financeiro/trends.py` permanece acima do sinal heurístico de 1.200 linhas, com 1.519 linhas na revisão atual. O tamanho foi registrado no gate como linha-base revisada, mas o módulo será monitorado: novas funcionalidades de Tendências devem priorizar a extração do bloco de assinaturas para um módulo próprio antes de ampliar novamente a fachada. `web/modules/cards-view.js` também está acima do sinal, com 1.228 linhas; sua linha-base foi registrada para monitoramento até 1.300 linhas, e a extração só será exigida se houver crescimento relevante ou mistura adicional de responsabilidades.
 
 ## Fora de escopo
 
@@ -99,6 +99,7 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 
 ## Changelog
 
+- `1.20` — 2026-12-11 — Registra `web/modules/cards-view.js` em monitoramento: linha-base atual de 1.228 linhas, teto operacional de 1.300 linhas e nenhuma refatoração exigida pela excedência marginal do sinal heurístico.
 - `1.19` — 2026-11-26 — Registra `financeiro/trends.py` como pendência monitorada em 1.519 linhas e atualiza a linha-base do gate de qualidade sem tratar o crescimento como encerrado.
 - `1.18` — 2026-11-11 — Limite revisado de `financeiro/transactions.py` elevado para 1.500 linhas, com folga para novas regras de lançamento sem nova revisão a cada ajuste pequeno; a regra de categoria de empréstimos ficou em `financeiro/loans.py` ([[specs/emprestimos-quitacao]] v0.61).
 - `1.17` — 2026-11-11 — Limite revisado de `financeiro/transactions.py` elevado para 1.397 linhas após a associação de parcelas de série da categoria `loan_payment` ([[specs/emprestimos-quitacao]] v0.61); a regra de categoria ficou em `financeiro/loans.py`.

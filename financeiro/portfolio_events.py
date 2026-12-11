@@ -94,7 +94,7 @@ def get_events(
     start_date: date | None = None,
     holidays: frozenset[date] | set[date] = frozenset(),
 ) -> dict:
-    # spec: investimentos/investimentos-portfolio v2.61 — critérios 80 a 102
+    # spec: investimentos/investimentos-portfolio v2.75 — critérios 80 a 102
     reference_date = today or date.today()
     month_start = reference_date.replace(day=1)
     window_end = _add_months(month_start, 3) - timedelta(days=1)
@@ -299,7 +299,7 @@ def parse_nasdaq_events(payload: object, asset: dict, *, minimum_date: date, max
 
 
 def _event_record(asset, event_date, payment_date, amount_micros, *, event_type, event_label, source, confirmation_label, currency=None):
-    # spec: investimentos/investimentos-portfolio v2.74 — critérios 103 e 104
+    # spec: investimentos/investimentos-portfolio v2.75 — critérios 103 e 104
     estimated_value_micros = estimate_event_value(amount_micros, asset.get("quantity_micros"))
     return {
         "date": event_date.isoformat() if hasattr(event_date, "isoformat") else str(event_date),

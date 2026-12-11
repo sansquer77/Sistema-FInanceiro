@@ -1,4 +1,4 @@
-// spec: tendencias-saude-financeira v2.28 — critérios 56 a 60
+// spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critérios 56 a 60
 export function createSubscriptionsFlyover({ formatMoney, escapeHtml, formatDate }) {
   const dialog = document.createElement("dialog");
   dialog.className = "subscription-flyover";

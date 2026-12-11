@@ -37,6 +37,8 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 
 - Organização da documentação pública e das instruções de contribuição,
   suporte e Discussions.
+- Gate de qualidade adicionado ao CI para executar a suíte completa, verificar
+  citações de specs e impedir o versionamento acidental de bytecode Python.
 - Workflows de release preservam UTF-8 no Windows e reaplicam as notas
   validadas do CHANGELOG quando a Release já existe.
 - O launcher macOS passa a ser compilado no CI como binário universal, sem
@@ -46,6 +48,9 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - A checagem automática de versão pode ser desabilitada com
   `SISTEMA_FINANCEIRO_DISABLE_UPDATE_CHECK=1`; a tela Sobre mantém uma ação
   manual que ignora o cache.
+- A correção de `pefile` em `requirements-build.txt` é exclusivamente de
+  empacotamento do Windows e não altera `APP_VERSION` nem o comportamento do
+  aplicativo.
 - A landing page passa a explicar a validação SHA-256, Sigstore/Cosign,
   proveniência GitHub e SBOM dos downloads oficiais.
 

@@ -2,13 +2,20 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.76
+versao: 16.78
 atualizado: 2026-12-11
+relacionados:
+  - "[[sdd]]"
+  - "[[requisitos]]"
+  - "[[arquitetura]]"
 tags: [meta, moc]
 aliases: ["Home", "Índice", "Map of Content"]
 ---
 
 # Sistema Financeiro — Documentação
+
+> [!info] Status
+> **implementado** · tipo: `produto` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
 
 ## Sobre o produto
 
@@ -176,7 +183,9 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
-- `16.76` — 2026-12-11 — [[distribuição]] v2.20 fixa `pefile`, dependência transitiva do PyInstaller no Windows, com hashes para destravar a auditoria de dependências em todos os runners.
+- `16.78` — 2026-12-11 — Adicionado gate de qualidade no CI para suíte completa, citações de specs e bytecode; `cards-view.js` fica monitorado entre a linha-base de 1.228 e o teto operacional de 1.300 linhas, sem refatoração obrigatória imediata.
+- `16.77` — 2026-12-11 — Normalizada a estrutura do MoC com frontmatter `relacionados`, callout de status e seção de relacionados; o ajuste é documental e não altera o produto.
+- `16.76` — 2026-12-11 — [[distribuição]] v2.20 fixa `pefile`, dependência transitiva do PyInstaller no Windows, com hashes para destravar a auditoria de dependências em todos os runners; ajuste exclusivo de empacotamento, sem alteração da versão do aplicativo.
 - `16.75` — 2026-12-11 — [[specs/sobre-app]] v1.16 e [[distribuição]] v2.19 identificam a versão corrigida do produto como `2.2.2`, com a correção do GHSA-qpv9-v244-pjr7 no instalador macOS.
 - `16.74` — 2026-12-11 — [[distribuição]] v2.19 corrige a passagem de caminhos no fallback administrativo do instalador macOS e adiciona regressão contra injeção de shell privilegiado.
 - `16.73` — 2026-12-11 — [[distribuição]] v2.18 atualiza `cryptography` para 51.0.1, regenera hashes e adiciona auditoria obrigatória de dependências aos workflows de PR, agenda e release.
@@ -586,3 +595,10 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 - `2.1` — 2026-06-30 — Regra prática ajustada para explicitar que novas specs devem usar `docs/templates/spec-template.md` como base.
 - `2.0` — 2026-06-29 — Reestruturação completa do vault: frontmatter padronizado em todas as notas, glossário, ADRs, design system, template de spec, MoC como ponto de entrada único, wikilinks cruzados entre todos os documentos.
 - `1.0` — versão original com documentos soltos sem estrutura de navegação.
+
+## Relacionados
+
+- [[sdd]]
+- [[requisitos]]
+- [[arquitetura]]
+- [[qualidade-codigo]]

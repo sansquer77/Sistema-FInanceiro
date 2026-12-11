@@ -2,8 +2,8 @@
 tipo: adr
 area: ia-local
 status: em-implementacao
-versao: 0.6
-atualizado: 2026-11-26
+versao: 0.7
+atualizado: 2026-12-11
 relacionados:
   - "[[0019-inferencia-local-webllm]]"
   - "[[../specs/consultor]]"
@@ -15,7 +15,7 @@ aliases: ["ADR-0021", "Janela de contexto do modelo local"]
 # ADR-0021 — Janela de contexto e orçamento de tokens da inferência local
 
 > [!info] Status
-> **em-implementacao** · área: `ia-local` · atualizado em 2026-11-26 · relacionados: [[0019-inferencia-local-webllm]], [[../specs/consultor]], [[../arquitetura]]
+> **em-implementacao** · área: `ia-local` · atualizado em 2026-12-11 · relacionados: [[0019-inferencia-local-webllm]], [[../specs/consultor]], [[../arquitetura]]
 
 ## Contexto
 
@@ -56,3 +56,13 @@ Duas causas precisam ser tratadas: a janela configurada pelo cliente e o tamanho
 - `0.3` — 2026-11-01 — Prompts locais acima de 11.000 caracteres (estimativa conservadora de ~3 caracteres por token para a entrada de 4096 − 900 tokens) não são tentados localmente quando a IA remota está permitida. O limite é uma estimativa e deve ser recalibrado se o tokenizador do Qwen for medido. Erros transitórios da IA remota são repetidos em até 3 tentativas.
 - `0.2` — 2026-11-01 — **Revisão da decisão 1.** Em uso real no navegador, a geração com janela de 8192 tokens terminou em perda do dispositivo GPU ("Device was lost ... insufficient memory"). A janela volta ao padrão do modelo (4096). O limite de payload (decisão 2) permanece. A falha de memória passa a ser tratada como falha local: quando a IA remota está configurada e permitida pela política, o Consultor usa a remota; em `somente_local` não há chamada remota. A estimativa de tokens continua sem validação com o tokenizador do Qwen e pode exigir mais redução de payload se o prompt ultrapassar a janela.
 - `0.1` — 2026-10-31 — Decisão inicial de janela de 8192 tokens com limite de payload no card de vencimentos.
+
+## Changelog
+
+- `0.7` — 2026-12-11 — Normalizada a estrutura do ADR com seção de Changelog; o histórico técnico existente foi preservado.
+
+## Relacionados
+
+- [[0019-inferencia-local-webllm]]
+- [[../specs/consultor]]
+- [[../arquitetura]]

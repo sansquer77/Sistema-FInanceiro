@@ -141,12 +141,12 @@ def save_encrypted_config(config: dict, path: Path, key_path: Path | None = None
 
 
 def encrypt_json_for_storage(config: dict, key_path: Path | None = None) -> str:
-    # spec: consultor/consultor v2.44 - criterio 23
+    # spec: consultor/consultor v2.65 - criterio 23
     return json.dumps(encrypt_config_payload(config, key_path), indent=2, sort_keys=True)
 
 
 def decrypt_json_from_storage(payload_text: str, key_path: Path | None = None) -> dict:
-    # spec: consultor/consultor v2.44 - criterio 23
+    # spec: consultor/consultor v2.65 - criterio 23
     if not str(payload_text or "").strip():
         raise SecureConfigError("Configuracao criptografada nao encontrada.")
     try:
@@ -239,7 +239,7 @@ def mais_retorno_config_status(user_id: int) -> dict:
 
 
 def save_mais_retorno_settings(user_id: int, data: dict) -> dict:
-    # spec: preferencias-abas v0.8 — criterios 7, 8 e 13
+    # spec: usuario/preferencias-abas v0.11 — criterios 7, 8 e 13
     # (chave criptografada por usuario no SQLite; desligar mantem a chave para reativacao sem nova)
     enabled = bool(data.get("enabled", False))
     api_key = str(data.get("api_key") or "").strip()
@@ -456,7 +456,7 @@ def save_ai_settings(user_id: int, data: dict) -> dict:
     effective_key = api_key or existing_key
     if enabled and auth_type == "bearer" and not effective_key:
         raise SecureConfigError("Informe a chave de API para ativar a IA.")
-    # spec: consultor/consultor v2.44 — critério 96
+    # spec: consultor/consultor v2.65 — critério 96
     # Cada provedor conserva sua própria credencial; trocar o provedor ativo
     # nunca reutiliza nem remove a chave criptografada de outro provedor.
     _save_ai_provider_api_key(
@@ -466,7 +466,7 @@ def save_ai_settings(user_id: int, data: dict) -> dict:
         effective_key if provider == normalize_ai_provider(data.get("provider")) and auth_type == "bearer" else "",
     )
 
-    # spec: tendencias-saude-financeira v2.26 — critérios 17, 21, 23, 27 e 28
+    # spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critérios 17, 21, 23, 27 e 28
     with database.get_connection() as conn:
         conn.execute(
             """

@@ -1,4 +1,4 @@
-// spec: score-saude-financeira v3.8 — critérios 15, 16, 17, 22, 23, 24, 25, 26, 27, 28, 29, 30 e 31
+// spec: score-saude-financeira/score-saude-financeira v3.9 — critérios 15, 16, 17, 22, 23, 24, 25, 26, 27, 28, 29, 30 e 31
 import { stateMarkup } from "./dom-utils.js";
 export function registerFinancialHealthView({
   elements,
@@ -83,7 +83,7 @@ export function registerFinancialHealthView({
         : stateMarkup("Calculando a situação financeira do mês.", { kind: "loading" });
       return;
     }
-    // spec: frontend/frontend-modularizacao v4.40 — critério 1
+    // spec: frontend/frontend-modularizacao v4.80 — critério 1
     const score = Math.max(0, Math.min(1000, Number(currentData.score_total || 0)));
     const zone = financialHealthScoreZone(currentData.nivel);
     financialHealthSummary.innerHTML = `

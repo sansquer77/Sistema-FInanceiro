@@ -70,7 +70,7 @@ def _migrate_loans(conn: sqlite3.Connection) -> None:
 
 def _migrate_category_system_keys(conn: sqlite3.Connection) -> None:
     """Give the loan payment category a stable semantic identity across renames."""
-    # spec: migracao-dados/migracao-banco-v2 v1.11 — critério 20
+    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 20
     ensure_column(conn, "categories", "system_key", "TEXT")
     conn.execute(
         """UPDATE categories SET system_key='loan_payment'
@@ -109,7 +109,7 @@ def _migrate_reconciled_loan_payments(conn: sqlite3.Connection) -> None:
 
 def _migrate_loan_amortization_system(conn: sqlite3.Connection) -> None:
     """Preserve legacy loan behavior as Price when adding system selection."""
-    # spec: migracao-dados/migracao-banco-v2 v1.13 — critério 22
+    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 22
     ensure_column(conn, "loans", "amortization_system", "TEXT NOT NULL DEFAULT 'price'")
     # Legacy pending links may already have reduced a contract when they were
     # associated. Preserve the user's data and require a manual review.
@@ -125,7 +125,7 @@ def _migrate_loan_amortization_system(conn: sqlite3.Connection) -> None:
 
 def _migrate_indexed_loan_contract_terms(conn: sqlite3.Connection) -> None:
     """Store indexation and lender-reported principal without changing legacy loans."""
-    # spec: migracao-dados/migracao-banco-v2 v1.14 — critério 23
+    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 23
     ensure_column(conn, "loans", "indexer", "TEXT NOT NULL DEFAULT 'none'")
     ensure_column(conn, "loans", "principal_balance_cents", "INTEGER")
     ensure_column(conn, "loans", "principal_balance_date", "TEXT")
@@ -217,7 +217,7 @@ def _migrate_backup_settings(conn: sqlite3.Connection) -> None:
 
 def read_schema_version(db_path: Path) -> int:
     try:
-        # spec: migracao-dados/migracao-banco-v2 v1.8 — critério 12
+        # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 12
         # A URI mode=ro falha em algumas combinações do SQLite do macOS quando
         # o caminho contém espaços. A conexão normal é aberta sem executar
         # escrita e também consegue consultar bancos configurados em WAL.
@@ -245,7 +245,7 @@ def migrate_incremental_database(
     connection_factory: Callable[[Path], sqlite3.Connection],
 ) -> None:
     """Apply known post-baseline migrations atomically and in order."""
-    # spec: migracao-dados/migracao-banco-v2 v1.8 — critério 13
+    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 13
     if current_version < BASELINE_SCHEMA_VERSION or current_version >= target_version:
         raise DatabaseMigrationError(f"Versao de banco nao suportada: {current_version}.")
     expected_versions = list(range(current_version + 1, target_version + 1))
@@ -293,7 +293,7 @@ def migrate_legacy_database(
     The operation is recoverable: the original active file is preserved as the
     backup, and failures before promotion keep the legacy database in place.
     """
-    # spec: migracao-dados/migracao-banco-v2 v1.8 — critérios 3, 4, 7, 8 e 11
+    # spec: migracao-dados/migracao-banco-v2 v1.15 — critérios 3, 4, 7, 8 e 11
     if paths.backup.exists():
         raise DatabaseMigrationError(
             f"A migracao foi bloqueada porque {paths.backup.name} ja existe. "
@@ -312,7 +312,7 @@ def migrate_legacy_database(
             normalize_legacy_schema(conn)
         with connection_factory(paths.work) as conn:
             create_baseline_indexes(conn)
-            # spec: migracao-dados/migracao-banco-v2 v1.8 — critério 17
+            # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 17
             # Bancos legados também precisam da conversão de precisão de
             # quantidades antes de serem promovidos; apenas registrar o passo
             # em schema_migrations não converte os valores existentes.

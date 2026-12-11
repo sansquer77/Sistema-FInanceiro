@@ -94,7 +94,7 @@ def _loan_due_notifications(user_id: int, reference_date: date) -> list[dict]:
 
 
 def _revolving_zero_balance_notifications(user_id: int) -> list[dict]:
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.61 — critério 97
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 97
     # Saldo zerado não encerra o rotativo sozinho; o alerta pede a decisão do usuário.
     with get_connection() as conn:
         rows = conn.execute(

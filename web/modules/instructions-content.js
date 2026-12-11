@@ -1,4 +1,4 @@
-// spec: docs/specs/instrucoes-app.md v1.27 — conteúdo estático da central de ajuda
+// spec: usuario/instrucoes-app v1.28 — conteúdo estático da central de ajuda
 // Este módulo é puro e sem estado: o conteúdo é versionado no frontend e
 // disponível offline, sem dependência de backend ou internet.
 

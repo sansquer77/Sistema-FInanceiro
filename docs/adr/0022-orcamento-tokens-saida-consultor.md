@@ -2,8 +2,8 @@
 tipo: adr
 area: consultor
 status: em-implementacao
-versao: 0.1
-atualizado: 2026-11-01
+versao: 0.2
+atualizado: 2026-12-11
 relacionados:
   - "[[../specs/consultor]]"
   - "[[../arquitetura]]"
@@ -14,7 +14,7 @@ tags: [adr, "area/consultor", "status/em-implementacao"]
 # ADR-0022 — Orçamento de tokens de saída do Consultor remoto
 
 > [!info] Status
-> **em-implementacao** · área: `consultor` · atualizado em 2026-11-01 · relacionados: [[../specs/consultor]], [[../arquitetura]], [[0021-janela-contexto-local-consultor]]
+> **em-implementacao** · área: `consultor` · atualizado em 2026-12-11 · relacionados: [[../specs/consultor]], [[../arquitetura]], [[0021-janela-contexto-local-consultor]]
 
 ## Contexto
 
@@ -43,6 +43,10 @@ Os limites de raciocínio do provedor não resolveram: `thinkingLevel: minimal` 
 - **Usar `thinkingLevel: minimal` ou `low`.** `minimal` é rejeitado pelo modelo e `low` manteve ~434 tokens de raciocínio com 65s de latência.
 - **Manter 900 e encurtar o prompt de cada card.** Reduz o conteúdo da análise, mas não resolve a proporção entre raciocínio e texto quando o modelo decide pensar mais.
 - **Enviar a análise em duas chamadas (rascunho e continuação).** Duplicaria custo e latência para o mesmo resultado.
+
+## Changelog
+
+- `0.2` — 2026-12-11 — Normalizada a estrutura do ADR com seção de Changelog; a decisão de orçamento de saída permanece inalterada.
 
 ## Relacionados
 

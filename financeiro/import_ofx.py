@@ -26,7 +26,7 @@ HEADER_FIELDS = {
 
 
 def parse_ofx_rows(file_bytes: bytes) -> list[dict]:
-    # spec: importacao/importacao-dados v1.16 — critério 4
+    # spec: importacao/importacao-dados v1.17 — critério 4
     header = file_bytes[:2048].decode("ascii", errors="ignore")
     charset_match = re.search(r"(?im)^\s*CHARSET\s*:\s*([^\s]+)", header)
     declared_charset = charset_match.group(1).upper() if charset_match else ""

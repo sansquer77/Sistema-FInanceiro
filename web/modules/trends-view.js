@@ -1,4 +1,4 @@
-// spec: tendencias-saude-financeira v2.35 — critérios 1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 16, 17, 20, 21, 25, 26, 27, 28, 32, 33, 34 e 74
+// spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critérios 1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 16, 17, 20, 21, 25, 26, 27, 28, 32, 33, 34 e 74
 import { stateMarkup } from "./dom-utils.js";
 import { chartToken, renderChart } from "./chart-adapter.js";
 import { runLocalInference } from "./webllm-client.js?v=192";
@@ -285,7 +285,7 @@ export function registerTrendsView({
       monthlyBudgetSummary && (monthlyBudgetSummary.innerHTML = stateMarkup("Selecione um mês para comparar limites e realizado.", { kind: "info" }));
       return;
     }
-    // spec: frontend/frontend-modularizacao v4.40 — critérios 2 e 3
+    // spec: frontend/frontend-modularizacao v4.80 — critérios 2 e 3
     const rows = filterMonthlySeries(currentData.serie_mensal || [], "6");
     const insight = monthlyChartInsight(rows);
     if (cockpitTrendSummaryContent) {

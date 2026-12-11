@@ -5,7 +5,7 @@
  * asset em /assets/banks ou /assets/bandeiras, aplicando normalização de texto
  * e aliases explícitos.
  *
- * spec: bank-logos v1.2
+ * spec: frontend/bank-logos v1.2
  */
 
 const BANK_ASSET_BASE = "/assets/banks";
