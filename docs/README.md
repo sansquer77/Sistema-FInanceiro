@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.78
+versao: 16.79
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -183,6 +183,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.79` — 2026-12-11 — [[distribuição]] v2.21 preserva `Contents/Info.plist` como metadado-fonte versionado do bundle macOS; os binários continuam sendo gerados no CI.
 - `16.78` — 2026-12-11 — Adicionado gate de qualidade no CI para suíte completa, citações de specs e bytecode; `cards-view.js` fica monitorado entre a linha-base de 1.228 e o teto operacional de 1.300 linhas, sem refatoração obrigatória imediata.
 - `16.77` — 2026-12-11 — Normalizada a estrutura do MoC com frontmatter `relacionados`, callout de status e seção de relacionados; o ajuste é documental e não altera o produto.
 - `16.76` — 2026-12-11 — [[distribuição]] v2.20 fixa `pefile`, dependência transitiva do PyInstaller no Windows, com hashes para destravar a auditoria de dependências em todos os runners; ajuste exclusivo de empacotamento, sem alteração da versão do aplicativo.
