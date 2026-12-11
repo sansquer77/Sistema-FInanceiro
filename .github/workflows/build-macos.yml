@@ -27,6 +27,12 @@ jobs:
       - name: Verificar identificadores privados
         run: bash .github/scripts/check-public-identifiers.sh
 
+      - name: Auditar dependencias Python
+        uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266 # v1.1.0
+        with:
+          inputs: requirements.txt requirements-build.txt
+          require-hashes: true
+
       - name: Compilar launcher macOS universal
         run: |
           LAUNCHER_PATH="Sistema Financeiro - Distribuicao/MacOS/Aplicativo/Sistema Financeiro.app/Contents/MacOS/launcher"
