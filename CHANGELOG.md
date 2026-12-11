@@ -26,6 +26,8 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 
 - Organização da documentação pública e das instruções de contribuição,
   suporte e Discussions.
+- Workflows de release preservam UTF-8 no Windows e reaplicam as notas
+  validadas do CHANGELOG quando a Release já existe.
 
 ### Segurança
 

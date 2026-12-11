@@ -2,7 +2,7 @@
 tipo: produto
 area: seguranca
 status: implementado
-versao: 1.0
+versao: 1.1
 atualizado: 2026-12-11
 relacionados:
   - "[[../SECURITY|Política de segurança]]"
@@ -20,7 +20,7 @@ aliases: ["Segurança e transparência de dados", "Modelo de ameaças"]
 # Segurança e transparência de dados
 
 > [!info] Status
-> **implementado** · versão: `1.0` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[../SECURITY|Política de segurança]], [[../requisitos|Requisitos]], [[../arquitetura|Arquitetura]]
+> **implementado** · versão: `1.1` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[../SECURITY|Política de segurança]], [[../requisitos|Requisitos]], [[../arquitetura|Arquitetura]]
 
 ## Aviso importante
 
@@ -107,7 +107,7 @@ seguir também a política de segurança desse destino.
 | Navegador → servidor Python | Requisição sem autenticação ou mutação indevida | Sessão, autorização por usuário/instalação, validação de `Host`/`Origin` e cookies protegidos | Um computador ou perfil de navegador já comprometido pode observar a sessão. |
 | Processo → sistema de arquivos | Leitura de banco, chaves ou escrita fora do diretório autorizado | Caminhos validados, diretórios de runtime separados e permissões restritas em arquivos sensíveis | O app não substitui as permissões, criptografia de disco ou antivírus do sistema operacional. |
 | Cliente LAN → servidor | Exposição involuntária de credenciais e dados | LAN explícita, allowlists de host/origem e alerta quando a exposição usa HTTP | LAN não é uma fronteira de confiança contra todos os dispositivos da rede. Acesso remoto exige HTTPS. |
-| Aplicativo → provedor externo | Vazamento de identificadores, contexto financeiro ou credenciais | TLS validado, limites de resposta, bloqueio de redirecionamentos e validação anti-SSRF para IA | O provedor externo ainda pode registrar metadados e conteúdo que o usuário autorizar a enviar. |
+| Aplicativo → provedor externo | Vazamento de identificadores, contexto financeiro ou credenciais | HTTPS/TLS validado para endpoints públicos; STARTTLS quando habilitado no SMTP; bloqueio de redirecionamentos e validação anti-SSRF para IA | SMTP manual pode ser configurado sem STARTTLS, e IA privada pode usar HTTP somente com opt-in e allowlist explícitos. Essas exceções não protegem o tráfego contra escuta na rede. |
 | Build → pacote → usuário | Artefato adulterado ou origem desconhecida | Checksums SHA-256, assinatura Sigstore/Cosign, SBOM e atestado de proveniência nas Releases | A assinatura comprova origem e integridade do artefato, não a ausência de defeitos no código. |
 
 ## O que é protegido e o que não é
@@ -141,8 +141,19 @@ seguir também a política de segurança desse destino.
 ## O que pode sair pela rede
 
 Nenhuma dessas integrações é necessária para o uso financeiro local básico.
-Quando ativadas ou acionadas, as requisições usam TLS validado e o app mantém
-cache local quando aplicável.
+Quando ativadas ou acionadas, o app mantém cache local quando aplicável, mas o
+nível de proteção do transporte depende da integração e da configuração:
+
+- APIs públicas de cotações, verificação de versão e provedores públicos de IA
+  usam HTTPS com validação TLS.
+- SMTP usa STARTTLS quando `use_tls=true`; em configuração manual,
+  `use_tls=false` permite SMTP sem criptografia de transporte e deve ser usado
+  somente em uma rede sob controle do operador.
+- IA customizada/local aceita `http://` somente quando
+  `AI_ALLOW_PRIVATE_ENDPOINTS=true` e uma allowlist explícita de hosts ou
+  endpoints está configurada. Esse modo é apropriado apenas para um endpoint
+  privado em rede confiável; não é uma garantia de confidencialidade em
+  trânsito.
 
 | Recurso | Quando ocorre | Dados enviados ou observáveis | Destino |
 |---|---|---|---|
@@ -150,10 +161,11 @@ cache local quando aplicável.
 | Criptoativos | Ao cotar cripto ou stablecoin | Identificador do ativo e moeda de referência | CoinGecko; Yahoo pode ser usado como fallback |
 | PTAX e indexadores | Ao converter moeda ou calcular indexadores | Série do Banco Central, datas e quantidade de observações | APIs públicas do Banco Central/SGS |
 | Cotas de fundos | Somente com Mais Retorno ativado, CNPJ e carteira BRL compatíveis | Identificador derivado do CNPJ, datas da cotação e chave no cabeçalho `X-Api-Key` | API Mais Retorno |
-| IA remota / Consultor | Somente quando a IA remota está configurada, habilitada e escolhida ou usada como fallback consentido | Prompt do sistema e contexto financeiro minimizado da análise selecionada; a chave vai no mecanismo de autenticação do provedor, não no texto do prompt | Provedor configurado, como OpenAI, Anthropic, Google, DeepSeek ou endpoint customizado |
+| IA remota / Consultor | Somente quando a IA remota está configurada, habilitada e escolhida ou usada como fallback consentido | Prompt do sistema e contexto financeiro minimizado da análise selecionada; a chave vai no mecanismo de autenticação do provedor, não no texto do prompt | Provedor configurado, como OpenAI, Anthropic, Google, DeepSeek ou endpoint customizado; HTTPS é obrigatório por padrão |
+| IA privada/customizada | Somente com `AI_ALLOW_PRIVATE_ENDPOINTS=true` e allowlist explícita | Mesmo contexto minimizado da análise; o esquema pode ser HTTP para o endpoint privado autorizado | Serviço local ou de rede privada escolhido pelo operador; HTTP não cifra o tráfego |
 | Pesquisa macro do Consultor | Quando o enriquecimento macro é solicitado | Pergunta macro genérica; não inclui o contexto financeiro do usuário | Provedor de IA configurado |
 | IA local WebLLM | No primeiro preparo ou atualização do modelo | Pesos e arquivos do modelo para o cache privado do navegador; o contexto da análise é processado localmente | Origem de download dos pesos fixada pelo runtime WebLLM |
-| SMTP e recuperação de senha | Quando o usuário configura e usa recuperação ou notificações | Endereço do destinatário, mensagem e metadados necessários ao envio | Servidor SMTP configurado pelo operador |
+| SMTP e recuperação de senha | Quando o usuário configura e usa recuperação ou notificações | Endereço do destinatário, mensagem e metadados necessários ao envio | Servidor SMTP configurado pelo operador; STARTTLS depende de `use_tls` |
 | Verificação de versão | Quando o fluxo de atualização consulta a versão disponível | Versão local e metadados da consulta, sem dados financeiros | Endpoint oficial de versão/release |
 
 O app não envia automaticamente o banco SQLite completo, lançamentos completos,
@@ -175,6 +187,9 @@ provedor antes de habilitar essa opção.
 - A URL customizada de IA é submetida a validação de origem, esquema, IP,
   porta, redirecionamento e allowlist. Endpoints locais exigem opt-in explícito
   do operador.
+- Para provedores públicos, IA remota exige HTTPS. O uso de HTTP fica restrito
+  a endpoints privados explicitamente permitidos e não deve ser apresentado
+  como transporte seguro.
 
 ## Backup e restauração
 
@@ -204,6 +219,10 @@ testados periodicamente por uma restauração validada.
 - proteja `data/`, `secure/`, a chave mestra e os diretórios de backup;
 - habilite IA remota e Mais Retorno somente após revisar o provedor e sua
   política de retenção de dados;
+- mantenha `use_tls=true` no SMTP, exceto quando houver uma razão operacional
+  conhecida e uma rede confiável; não use SMTP sem STARTTLS na Internet;
+- trate IA privada em HTTP como tráfego observável na rede e prefira HTTPS
+  mesmo dentro da rede local quando o endpoint oferecer suporte;
 - verifique os arquivos `.sha256` e os bundles Sigstore publicados nas Releases;
 - não compartilhe bancos, backups, tokens, chaves ou dados financeiros reais em
   Issues, Discussions, e-mail ou pedidos de suporte.
@@ -223,6 +242,12 @@ testados periodicamente por uma restauração validada.
   a criptografia, a senha, o manifesto e a validação em duas fases.
 - Dado um operador que exponha o app na LAN, quando consultar as fronteiras,
   então encontra a exigência de rede confiável e HTTPS para acesso remoto.
+- Dado um usuário que configure SMTP manual com `use_tls=false`, quando leia a
+  seção de transporte, então entende que as credenciais e mensagens podem
+  trafegar sem criptografia.
+- Dado um operador que habilite endpoint privado de IA por HTTP, quando leia a
+  seção de transporte, então entende que o modo exige allowlist explícita e não
+  oferece confidencialidade de trânsito.
 - Dado um usuário que consulte o aviso legal, quando avaliar o projeto, então
   encontra explicitamente a ausência de garantia e de auditoria independente.
 
@@ -248,6 +273,7 @@ testados periodicamente por uma restauração validada.
 
 ## Changelog
 
+- `1.1` — 2026-12-11 — Qualificadas as garantias de transporte: SMTP sem STARTTLS e IA privada por HTTP são exceções explícitas, restritas e não consideradas tráfego protegido.
 - `1.0` — 2026-12-11 — Criado o guia público de segurança e transparência de dados, com modelo de ameaças, fronteiras locais/remotas, cotações, IA, backups e aviso de ausência de garantia e auditoria independente.
 
 ## Relacionados

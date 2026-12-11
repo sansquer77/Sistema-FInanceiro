@@ -2,7 +2,7 @@
 tipo: spec
 area: seguranca
 status: implementado
-versao: 1.0
+versao: 1.1
 atualizado: 2026-09-03
 relacionados:
   - "[[investimentos-portfolio]]"
@@ -16,7 +16,7 @@ aliases: ["Segurança do transporte externo"]
 # Segurança do transporte externo
 
 > [!info] Status
-> **implementado** · área: `seguranca` · atualizado em 2026-09-03 · relacionados: [[investimentos-portfolio]], [[consultor]], [[alerta-nova-versao]], [[../arquitetura]]
+> **implementado** · versão: `1.1` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[investimentos-portfolio]], [[consultor]], [[alerta-nova-versao]], [[../arquitetura]]
 
 ## Problema
 
@@ -28,7 +28,7 @@ Todo usuário que utiliza cotações, PTAX, IA, Consultor ou verificação de ve
 
 ## Jornada
 
-1. O app consulta um serviço externo usando TLS validado e timeout do fluxo.
+1. O app consulta serviços públicos usando TLS validado e timeout do fluxo; endpoints privados de IA podem usar HTTP somente sob o opt-in e a allowlist documentados na spec de SSRF.
 2. A resposta é lida até o limite específico daquele serviço e só então interpretada.
 3. Em certificado inválido, excesso de tamanho ou JSON inválido, o fluxo aplica sua mensagem ou fallback seguro existente.
 
@@ -44,6 +44,7 @@ Todo usuário que utiliza cotações, PTAX, IA, Consultor ou verificação de ve
 - Respostas declaradas acima do limite devem falhar antes da leitura do corpo.
 - Cotações gerais aceitam até 4 MiB; IA e Consultor até 1 MiB; PTAX até 1 MiB; versão até 256 KiB.
 - Falhas de transporte preservam os fallbacks públicos existentes, inclusive cache vencido de cotação quando disponível.
+- SMTP manual sem `use_tls` não pertence a esta camada de transporte HTTP e é uma exceção operacional documentada em [[../seguranca|Segurança e transparência de dados]]; não deve ser tratado como tráfego protegido.
 
 ## API e dados
 
@@ -73,6 +74,7 @@ Alterar provedores, timeouts, formatos de payload ou políticas de cache.
 
 ## Changelog
 
+- `1.1` — 2026-12-11 — Qualificada a garantia de TLS para separar serviços públicos, endpoints privados de IA e SMTP manual sem STARTTLS.
 - `1.0` — 2026-09-03 — TLS de cotações passa a falhar fechado e respostas JSON externas recebem limites efetivos por integração.
 
 ## Relacionados

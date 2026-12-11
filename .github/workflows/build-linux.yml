@@ -275,4 +275,5 @@ jobs:
               --notes-file "$RELEASE_NOTES_PATH" || true
           fi
           gh release view "$RELEASE_TAG" >/dev/null
+          gh release edit "$RELEASE_TAG" --notes-file "$RELEASE_NOTES_PATH"
           gh release upload "$RELEASE_TAG" "$ASSET_PATH" "$CHECKSUM_PATH" "$SIGNATURE_PATH" "$SBOM_PATH" --clobber
