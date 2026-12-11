@@ -1,4 +1,21 @@
+---
+tipo: produto
+area: seguranca
+status: implementado
+versao: 1.1
+atualizado: 2026-12-11
+relacionados:
+  - "[[docs/seguranca|Segurança e transparência de dados]]"
+  - "[[docs/README|Documentação do projeto]]"
+  - "[[docs/requisitos|Requisitos]]"
+tags: [produto, "area/seguranca", "status/implementado"]
+aliases: ["Política de Segurança", "Security Policy"]
+---
+
 # Política de Segurança
+
+> [!info] Status
+> **implementado** · versão: `1.1` · área: `seguranca` · atualizado em 2026-12-11 · relacionados: [[docs/seguranca|Segurança e transparência de dados]], [[docs/README|Documentação do projeto]], [[docs/requisitos|Requisitos]]
 
 ## Sistema e limites da política
 
@@ -133,6 +150,7 @@ O fato de uma instalação local ou LAN exigir proteção do sistema operacional
 - O modo LAN é destinado a redes confiáveis. A exposição pública ou remota deve usar proxy reverso, HTTPS e configuração explícita de hosts e origens permitidos.
 - O aplicativo não oferece sincronização em nuvem nem backup automático para terceiros; o usuário deve proteger diretórios, chaves e pacotes de backup.
 - O uso de provedores externos de IA ou outras integrações é opcional e depende da configuração do operador. O operador deve revisar o provedor, a política de dados e a rede antes de ativá-lo.
+- HTTPS/TLS é o padrão para provedores públicos. SMTP manual pode ser configurado com `use_tls=false`, e endpoints privados de IA podem aceitar HTTP somente com `AI_ALLOW_PRIVATE_ENDPOINTS=true` e allowlist explícita; esses modos não oferecem confidencialidade de transporte.
 - O projeto não passou por auditoria de segurança independente. A política descreve propriedades esperadas, mas não constitui garantia de ausência de vulnerabilidades.
 
 ## Boas práticas para usuários e operadores
@@ -144,4 +162,15 @@ O fato de uma instalação local ou LAN exigir proteção do sistema operacional
 - faça backups regulares, proteja a senha do pacote e armazene os backups com acesso restrito;
 - mantenha a chave mestra e os diretórios `data/` e `secure/` fora de repositórios, uploads e pacotes públicos;
 - nunca compartilhe em Issues ou Discussions senhas, tokens, chaves, bancos, backups ou dados financeiros reais.
+
+## Changelog
+
+- `1.1` — 2026-12-11 — Adicionados frontmatter, status, versionamento, Changelog e Relacionados conforme o template documental do repositório.
+- `1.0` — 2026-12-11 — Política inicial com escopo, modelo de ameaça, propriedades de segurança, canal privado de reporte, exclusões e limitações conhecidas.
+
+## Relacionados
+
+- [[docs/seguranca|Segurança e transparência de dados]]
+- [[docs/README|Documentação do projeto]]
+- [[docs/requisitos|Requisitos]]
 

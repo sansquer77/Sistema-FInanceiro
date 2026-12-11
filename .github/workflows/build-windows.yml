@@ -194,6 +194,7 @@ jobs:
         shell: pwsh
         env:
           APP_VERSION: ${{ steps.app-version.outputs.app_version }}
+          PYTHONIOENCODING: utf-8
           RELEASE_NOTES_PATH: ${{ runner.temp }}\release-notes.md
         run: |
           python .github/scripts/extract-release-notes.py "$env:APP_VERSION" |
@@ -221,6 +222,10 @@ jobs:
             }
           }
           gh release view "$env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          gh release edit "$env:RELEASE_TAG" --notes-file "$env:RELEASE_NOTES_PATH"
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }

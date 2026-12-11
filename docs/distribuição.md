@@ -2,7 +2,7 @@
 tipo: spec
 area: distribuicao
 status: implementado
-versao: 2.13
+versao: 2.14
 atualizado: 2026-12-11
 relacionados:
   - "[[sdd]]"
@@ -16,7 +16,7 @@ aliases: ["Distribuicao", "Pacotes de Distribuicao", "Instalador macOS", "Instal
 # Distribuicao
 
 > [!info] Status
-> **implementado** · versão: `2.13` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
+> **implementado** · versão: `2.14` · área: `distribuicao` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[arquitetura]], [[requisitos]], [[specs/backup-restauracao]], [[specs/instrucoes-app]], [[specs/seguranca-autenticacao]]
 
 ## Problema
 
@@ -125,6 +125,8 @@ Usuario final que vai instalar o Sistema Financeiro em outro computador e manten
 - Cada workflow oficial deve publicar, junto do zip, um arquivo `.sha256` com o hash do próprio zip, um bundle `.sigstore.json` criado por assinatura keyless do Cosign e um SBOM `.spdx.json` gerado a partir do zip final.
 - Cada workflow oficial deve gerar um atestado de proveniência com `actions/attest@v4`, usando o zip como subject e as permissões OIDC, `attestations` e `artifact-metadata` somente no job de build.
 - A verificação local do checksum deve usar `sha256sum -c` no Linux ou `shasum -a 256 -c` no macOS; a assinatura deve ser verificada com `cosign verify-blob --bundle` e a proveniência com `gh attestation verify` no repositório oficial.
+- O workflow Windows deve forçar `PYTHONIOENCODING=utf-8` ao extrair as notas, antes de o texto passar pelo PowerShell, para preservar acentos e caracteres não ASCII.
+- Depois de garantir que a tag possui uma Release, cada workflow deve aplicar novamente o arquivo de notas validado com `gh release edit --notes-file`, inclusive quando a Release já existir e apenas os assets forem reconstruídos.
 - Cada workflow deve validar que o runtime PyInstaller inclui as dependências browser vendorizadas (`web/vendor/imask/`, `web/vendor/apexcharts/`) antes de publicar o pacote; a ausência de qualquer dependência aprovada falha o build.
 - Os workflows macOS, Windows e Linux devem instalar a versão fixada de `cryptography` antes do PyInstaller para incluir AES-256-GCM/scrypt usados pelos pacotes `.sfbackup`; o smoke test da release deve criar, validar e restaurar um pacote no sistema alvo.
 
@@ -184,6 +186,8 @@ Arquivos e diretorios afetados:
 - Dado um asset de Release, quando seu bundle `.sigstore.json` for verificado com o Cosign e a identidade OIDC do repositório, entao a assinatura e o certificado correspondem ao workflow oficial.
 - Dado um zip de Release, quando `gh attestation verify` for executado contra `sansquer77/Sistema-Financeiro`, entao existe um atestado de proveniência para o digest do zip.
 - Dado um asset de Release, quando o SBOM `.spdx.json` for lido, entao ele e um documento SPDX valido e descreve o conteúdo do zip final.
+- Dado um rebuild de pacote para uma tag que já possui Release, quando o workflow concluir, entao o corpo da Release corresponde à seção validada do `CHANGELOG.md`.
+- Dado um workflow Windows que extraia notas com acentos, quando o arquivo for consumido pelo PowerShell, entao os caracteres UTF-8 permanecem íntegros.
 - Dado a Landing Page consumindo os downloads oficiais, quando consulta a GitHub Release da versao atual, entao encontra assets separados para macOS, Windows e Linux Ubuntu.
 - Dado o zip final macOS, quando os metadados forem inspecionados, entao `Instalar Sistema Financeiro.command` e `Contents/MacOS/launcher` estao executaveis.
 - Dado a pasta `Aplicativo/`, quando os arquivos Python forem compilados com `py_compile`, entao nao ha erro de sintaxe.
@@ -203,6 +207,7 @@ Arquivos e diretorios afetados:
 
 ## Changelog
 
+- `2.14` — 2026-12-11 — Workflows passam a forçar UTF-8 no Windows e atualizar as notas de Releases existentes antes de substituir assets; a spec de distribuição registra esses gates.
 - `2.13` — 2026-12-11 — Releases passam a publicar checksum SHA-256, bundle de assinatura keyless Sigstore, SBOM SPDX e atestado de proveniência GitHub para cada zip de plataforma.
 - `2.12` — 2026-12-11 — Release notes passam a ser extraídas e validadas a partir do CHANGELOG.md, exigindo as seções de Segurança e Migração de dados antes da publicação dos assets.
 - `2.11` — 2026-12-10 — Remove IP/domínio específicos dos defaults e scripts distribuíveis; corrige o launcher Windows com detecção de IPv4 ativo, propagação das allowlists e erro explícito sem rede; atualiza a documentação e adiciona testes de configuração.
